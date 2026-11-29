@@ -16,6 +16,11 @@ export async function GET(request) {
     }
 
     await connectToDatabase();
+    // Auto-deactivate expired coupons
+    await Coupon.updateMany(
+      { expiryDate: { $ne: null, $lt: new Date() }, isActive: true },
+      { $set: { isActive: false } }
+    );
     const coupons = await Coupon.find().sort({ createdAt: -1 });
 
     return NextResponse.json({ coupons });

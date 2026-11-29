@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import { cache } from 'react';
 import { connectToDatabase } from '@/lib/mongodb';
@@ -50,17 +50,23 @@ async function getProductReviewsSummary(productId, productSlug) {
   try {
     await connectToDatabase();
     const query = {
-      isApproved: true,
-      $or: [
-        { productSlug },
-        ...(productId ? [{ product: productId }] : []),
+      $and: [
+        {
+          $or: [{ status: 'approved' }, { isApproved: true }],
+        },
+        {
+          $or: [
+            { productSlug },
+            ...(productId ? [{ product: productId }] : []),
+          ],
+        },
       ],
     };
     const reviews = await Review.find(query).select('rating').lean();
     const count = reviews.length;
     const avg =
       count > 0
-        ? reviews.reduce((sum, r) => sum + (r.rating || 5), 0) / count
+        ? reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / count
         : 0;
     return { count, avg: avg > 0 ? Number(avg.toFixed(1)) : 0 };
   } catch (e) {
@@ -131,8 +137,9 @@ export async function generateMetadata({ params }) {
 
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://satkhiraghor.com').replace(/\/$/, '');
   const productUrl = `${baseUrl}/products/${product.slug}`;
-  const title = `${product.name} | দাম ৳${product.price}`;
+  const title = product.seoTitle?.trim() || `${product.name} | দাম ৳${product.price}`;
   const description =
+    product.seoDescription?.trim() ||
     product.shortDescription ||
     (product.description ? product.description.slice(0, 160) : '') ||
     `${product.name} - ১০০% খাঁটি ও প্রাকৃতিক। সুন্দরবন ও উপকূলীয় অঞ্চলের আসল স্বাদ। ক্যাশ অন ডেলিভারিতে অর্ডার করুন।`;
@@ -144,7 +151,7 @@ export async function generateMetadata({ params }) {
 
   const ogImages = rawImages.map((img) => ({
     url: img.startsWith('http') ? img : `${baseUrl}${img.startsWith('/') ? '' : '/'}${img}`,
-    alt: product.name,
+    alt: product.imageAlt?.trim() || product.name,
   }));
 
   const keywords = [
@@ -185,6 +192,9 @@ export async function generateMetadata({ params }) {
 
 export default async function ProductDetailPage({ params }) {
   const resolvedParams = await Promise.resolve(params);
+  if (resolvedParams?.slug === 'sundarban-raw-huny' || resolvedParams?.slug === 'sundarbans-pure-khalsi-honey') {
+    redirect('/products/sundarban-raw-honey');
+  }
   const product = await getProductBySlug(resolvedParams?.slug);
 
   if (!product) {
@@ -284,7 +294,7 @@ export default async function ProductDetailPage({ params }) {
     Object.keys(product.nutritionalInfo).length > 0;
 
   return (
-    <div className="py-4 sm:py-8 lg:py-10 bg-[#FDFBF7]">
+    <div className="pt-4 pb-24 sm:py-8 lg:py-10 bg-[#FDFBF7]">
       {/* ── E-commerce ViewItem Analytics Tracker ── */}
       <ProductViewTracker product={product} />
 
@@ -338,14 +348,31 @@ export default async function ProductDetailPage({ params }) {
           {/* Details & Purchase Column */}
           <div className="lg:col-span-6 flex flex-col justify-between space-y-4 sm:space-y-5">
             <div className="space-y-3 sm:space-y-4">
-              {/* Category & Stock Status */}
-              <div className="flex items-center justify-between gap-2">
-                <Link
-                  href={`/shop?cat=${encodeURIComponent(product.category || 'all')}`}
-                  className="text-[11px] sm:text-xs font-bold text-[#B45309] uppercase tracking-wider bg-[#FEF3C7] hover:bg-[#FDE68A] px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full border border-[#FDE68A] transition-colors"
-                >
-                  {product.categoryName}
-                </Link>
+              {/* Category & Stock Status & Lab Certificate Badge */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={`/shop?cat=${encodeURIComponent(product.category || 'all')}`}
+                    className="text-[11px] sm:text-xs font-bold text-[#B45309] uppercase tracking-wider bg-[#FEF3C7] hover:bg-[#FDE68A] px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full border border-[#FDE68A] transition-colors"
+                  >
+                    {product.categoryName}
+                  </Link>
+
+                  {/* Lab Test Certified Badge (Shown ONLY if certificate is uploaded) */}
+                  {product.labCertificate && (
+                    <a
+                      href={product.labCertificate}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 rounded-full shadow-2xs transition-colors"
+                      title="ল্যাব টেস্ট সার্টিফিকেট দেখুন"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>ল্যাব টেস্ট সার্টিফাইড ✓</span>
+                    </a>
+                  )}
+                </div>
+
                 {product.stock !== undefined && Number(product.stock) <= 0 ? (
                   <span className="text-[11px] sm:text-xs font-bold text-red-700 bg-red-50 border border-red-200 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full flex items-center gap-1">
                     <span className="w-2 h-2 rounded-full bg-red-600" />

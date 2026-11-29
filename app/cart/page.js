@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import {
   ShoppingBag,
   Trash2,
@@ -28,7 +29,7 @@ import {
 import { getAllDivision, getDistricts, getUpazilas } from 'bd-divisions-to-unions';
 import { useCartStore } from '@/store/cartStore';
 import { useAuthStore } from '@/store/authStore';
-import { deliveryConfig, getMergedDeliveryConfig } from '@/lib/deliveryConfig';
+import { deliveryConfig, getMergedDeliveryConfig, calculateOrderTotals } from '@/lib/deliveryConfig';
 import { useSiteContentStore } from '@/store/siteContentStore';
 import { trackInitiateCheckout, trackPurchase } from '@/lib/analytics';
 
@@ -38,6 +39,7 @@ const toBanglaNum = (num) => {
 };
 
 export default function CartPage() {
+  const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [couponCode, setCouponCode] = useState('');
   const [discount, setDiscount] = useState(0);
@@ -68,7 +70,7 @@ export default function CartPage() {
     email: '',
     division: 'খুলনা',
     district: 'সাতক্ষীরা',
-    upazila: '',
+    upazila: 'সাতক্ষীরা সদর',
     address: '',
     city: 'সাতক্ষীরা',
     paymentMethod: 'cod',
@@ -80,7 +82,7 @@ export default function CartPage() {
   // State for division/district codes from bd-divisions-to-unions
   const [selectedDivisionCode, setSelectedDivisionCode] = useState('40'); // '40' = খুলনা
   const [selectedDistrictCode, setSelectedDistrictCode] = useState('87'); // '87' = সাতক্ষীরা
-  const [selectedUpazilaCode, setSelectedUpazilaCode] = useState('');
+  const [selectedUpazilaCode, setSelectedUpazilaCode] = useState('182'); // '182' = সাতক্ষীরা সদর
   const [copiedNumber, setCopiedNumber] = useState(false);
 
   // Address Cascading Data Hooks
@@ -160,14 +162,21 @@ export default function CartPage() {
     const dist = availableDistricts.find((d) => d.value === code);
     const distTitle = dist ? dist.title : '';
 
-    setSelectedUpazilaCode('');
+    let upaList = [];
+    try {
+      upaList = getUpazilas(code) || [];
+    } catch (e) {}
+
+    const firstUpa = upaList.length > 0 ? upaList[0] : null;
+    setSelectedUpazilaCode(firstUpa ? firstUpa.value : '');
+
     const isSatkhira = distTitle.includes('সাতক্ষীরা');
     const newCity = isSatkhira ? 'সাতক্ষীরা' : 'সাতক্ষীরার বাইরে';
 
     setFormData((prev) => ({
       ...prev,
       district: distTitle,
-      upazila: '',
+      upazila: firstUpa ? firstUpa.title : '',
       city: newCity,
     }));
   };
@@ -220,7 +229,7 @@ export default function CartPage() {
   useEffect(() => {
     if (!mounted || orderPlaced || items.length === 0) return;
     const cleanPhone = (formData.phone || '')
-      .replace(/[০-৯]/g, (d) => '০১৯০৮৯৪৫১৪৫'.indexOf(d))
+      .replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d))
       .replace(/[^\d]/g, '');
     if (cleanPhone.length < 11) return;
 
@@ -264,18 +273,19 @@ export default function CartPage() {
   }
 
   const subtotal = getTotalPrice();
-  const isFreeDelivery = subtotal >= activeDeliveryConfig.freeDeliveryThreshold && subtotal > 0;
-  const isInsideSatkhira =
-    (formData.district && formData.district.includes('সাতক্ষীরা')) ||
-    formData.city === 'সাতক্ষীরা' ||
-    formData.city === 'সাতক্ষীরার ভেতরে';
-  const deliveryCharge = isFreeDelivery
-    ? 0
-    : isInsideSatkhira
-      ? (activeDeliveryConfig.insideSatkhira || 70)
-      : (activeDeliveryConfig.outsideSatkhira || 120);
-  const total = Math.max(0, subtotal - discount + deliveryCharge);
-  const remainingForFree = Math.max(0, activeDeliveryConfig.freeDeliveryThreshold - subtotal);
+  const totals = calculateOrderTotals({
+    subtotal,
+    district: formData.district,
+    city: formData.city,
+    discount,
+    settings: content?.settings,
+  });
+
+  const isFreeDelivery = totals.isFreeDelivery;
+  const isInsideSatkhira = totals.isInsideSatkhira;
+  const deliveryCharge = totals.deliveryCharge;
+  const total = totals.total;
+  const remainingForFree = totals.remainingForFree;
 
   // Apply Coupon Logic
   const handleApplyCoupon = async (codeToApply) => {
@@ -351,11 +361,11 @@ export default function CartPage() {
 
     // Phone number normalization & Bangladeshi mobile validation (supports Bengali numerals)
     const cleanPhone = (formData.phone || '')
-      .replace(/[০-৯]/g, (d) => '০১৯০৮৯৪৫১৪৫'.indexOf(d))
+      .replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d))
       .replace(/[^0-9]/g, '');
 
     if (cleanPhone.length < 11 || !cleanPhone.startsWith('01')) {
-      setOrderError('অনুগ্রহ করে সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।');
+      setOrderError('অনুগ্রহ করে সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 013XXXXXXXX)।');
       return;
     }
 
@@ -412,8 +422,10 @@ export default function CartPage() {
       trackPurchase(data.order);
       clearCart();
       if (typeof window !== 'undefined') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
         window.dispatchEvent(new CustomEvent('halum:order-confirmed'));
+      }
+      if (data.order?.orderNumber) {
+        router.push(`/order-confirmation/${encodeURIComponent(data.order.orderNumber)}`);
       }
     } catch (err) {
       setOrderError(err.message);
@@ -728,7 +740,7 @@ export default function CartPage() {
                         <input
                           type="tel"
                           required
-                          placeholder="যেমন: 01712345678"
+                          placeholder="যেমন: 01320761176"
                           value={formData.phone}
                           onChange={(e) =>
                             setFormData({ ...formData, phone: e.target.value })
@@ -824,7 +836,9 @@ export default function CartPage() {
                               className={`w-full px-3 py-2 pr-8 rounded-xl border bg-white text-xs sm:text-sm text-stone-800 focus:outline-none focus:border-[#016831] focus:ring-1 focus:ring-[#016831] transition-all appearance-none cursor-pointer font-medium ${
                                 !selectedDistrictCode
                                   ? 'opacity-50 cursor-not-allowed bg-stone-100 border-[#E8E2D5]'
-                                  : 'border-[#E8E2D5]'
+                                  : orderError && !formData.upazila
+                                    ? 'border-red-500 ring-2 ring-red-400 bg-red-50/50'
+                                    : 'border-[#E8E2D5]'
                               }`}
                             >
                               <option value="">
@@ -838,6 +852,11 @@ export default function CartPage() {
                             </select>
                             <ChevronDown className="w-4 h-4 text-stone-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           </div>
+                          {orderError && !formData.upazila && (
+                            <p className="text-[11px] text-red-600 font-bold mt-1 animate-fadeIn">
+                              ⚠️ উপজেলা নির্বাচন করা আবশ্যক
+                            </p>
+                          )}
                         </div>
                       </div>
 

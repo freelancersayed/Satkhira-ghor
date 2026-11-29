@@ -343,7 +343,7 @@ function ShopContent() {
                 <select
                   value={sortBy}
                   onChange={(e) => handleSortChange(e.target.value)}
-                  className="w-full py-2.5 sm:py-3 px-3.5 rounded-2xl bg-[#FDFBF7] border border-[#E8E2D5] text-xs sm:text-sm text-[#016831] focus:outline-none focus:border-[#016831] font-semibold transition-colors"
+                  className="w-full min-h-[44px] py-2.5 sm:py-3 px-3.5 rounded-2xl bg-[#FDFBF7] border border-[#E8E2D5] text-xs sm:text-sm text-[#016831] focus:outline-none focus:border-[#016831] font-semibold transition-colors"
                 >
                   <option value="featured">✨ সেরা ও ফিচার্ড পণ্য (Featured)</option>
                   <option value="newest">🆕 নতুন সংযোজিত পণ্য (Newest)</option>
@@ -359,7 +359,7 @@ function ShopContent() {
               <select
                 value={priceRange}
                 onChange={(e) => handlePriceChange(e.target.value)}
-                className="w-full py-2.5 sm:py-3 px-3.5 rounded-2xl bg-[#FDFBF7] border border-[#E8E2D5] text-xs sm:text-sm text-[#016831] focus:outline-none focus:border-[#016831] font-semibold transition-colors"
+                className="w-full min-h-[44px] py-2.5 sm:py-3 px-3.5 rounded-2xl bg-[#FDFBF7] border border-[#E8E2D5] text-xs sm:text-sm text-[#016831] focus:outline-none focus:border-[#016831] font-semibold transition-colors"
               >
                 {PRICE_PRESETS.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -374,7 +374,7 @@ function ShopContent() {
               <button
                 type="button"
                 onClick={handleToggleStock}
-                className={`flex-1 py-2.5 sm:py-3 px-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all border ${
+                className={`flex-1 min-h-[44px] py-2.5 sm:py-3 px-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all border ${
                   inStockOnly
                     ? 'bg-emerald-700 text-white border-emerald-800 shadow-sm'
                     : 'bg-[#FDFBF7] text-[#4B5563] border-[#E8E2D5] hover:border-[#016831]'
@@ -392,7 +392,7 @@ function ShopContent() {
                   type="button"
                   onClick={handleResetFilters}
                   title="ফিল্টার রিসেট করুন"
-                  className="p-2.5 sm:p-3 rounded-2xl bg-[#FEF2F2] hover:bg-red-100 text-red-600 transition-colors border border-red-200"
+                  className="min-w-[44px] min-h-[44px] p-2.5 sm:p-3 rounded-2xl bg-[#FEF2F2] hover:bg-red-100 text-red-600 transition-colors border border-red-200 flex items-center justify-center"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -411,7 +411,7 @@ function ShopContent() {
             <button
               type="button"
               onClick={() => handleSelectCategory('all')}
-              className={`flex-shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-200 ${
+              className={`flex-shrink-0 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-200 inline-flex items-center ${
                 selectedCategory === 'all'
                   ? 'bg-[#016831] text-white shadow-sm scale-102'
                   : 'bg-[#FDFBF7] text-[#4B5563] hover:bg-[#FEF3C7] hover:text-[#016831] border border-[#E8E2D5]'
@@ -422,7 +422,7 @@ function ShopContent() {
 
             {/* Dynamic Category Pills */}
             {categoriesList
-              .filter((cat) => cat.slug !== 'all' && cat.id !== 'all')
+              .filter((cat) => cat.slug !== 'all' && cat.id !== 'all' && getCategoryCount(cat) > 0)
               .map((cat) => {
                 const isSelected =
                   selectedCategory?.toLowerCase() === cat.slug?.toLowerCase() ||
@@ -435,7 +435,7 @@ function ShopContent() {
                     key={cat.id || cat.slug}
                     type="button"
                     onClick={() => handleSelectCategory(cat.slug || cat.id)}
-                    className={`flex-shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-200 flex items-center gap-1.5 ${
+                    className={`flex-shrink-0 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-200 inline-flex items-center gap-1.5 ${
                       isSelected
                         ? 'bg-[#016831] text-white shadow-sm scale-102'
                         : 'bg-[#FDFBF7] text-[#4B5563] hover:bg-[#FEF3C7] hover:text-[#016831] border border-[#E8E2D5]'

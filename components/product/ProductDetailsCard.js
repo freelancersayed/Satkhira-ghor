@@ -64,11 +64,25 @@ export default function ProductDetailsCard({ product }) {
     },
     {
       label: 'মান ও বিশুদ্ধতা',
-      value: product.purityGuarantee || '১০০% প্রাকৃতিক ও খাঁটি',
+      value:
+        product.purityGuarantee && (!product.purityGuarantee.includes('ল্যাব টেস্ট') || product.labCertificate)
+          ? product.purityGuarantee
+          : '১০০% প্রাকৃতিক ও খাঁটি',
       icon: ShieldCheck,
       color: 'text-[#016831]',
       bg: 'bg-emerald-50',
     },
+    ...(product.labCertificate
+      ? [
+          {
+            label: 'ল্যাব টেস্ট',
+            value: 'সার্টিফাইড ও পরীক্ষিত ✓',
+            icon: ShieldCheck,
+            color: 'text-[#016831]',
+            bg: 'bg-emerald-50',
+          },
+        ]
+      : []),
     {
       label: 'প্যাকেজিং',
       value: product.packaging || 'ফুড-গ্রেড এয়ারটাইট জার',

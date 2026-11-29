@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import User from '@/models/User';
-import { hashPassword, signToken } from '@/lib/auth';
+import { hashPassword, signToken, validatePasswordStrength } from '@/lib/auth';
 
 export async function POST(request) {
   try {
@@ -14,9 +14,10 @@ export async function POST(request) {
       );
     }
 
-    if (password.length < 6) {
+    const strength = validatePasswordStrength(password, false);
+    if (!strength.valid) {
       return NextResponse.json(
-        { message: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে' },
+        { message: strength.message },
         { status: 400 }
       );
     }

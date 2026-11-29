@@ -8,6 +8,7 @@ import { useCartStore } from '@/store/cartStore';
 
 export default function ProductCard({ product }) {
   const [isAdded, setIsAdded] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [retry, setRetry] = useState(0);
   const addItem = useCartStore((state) => state.addItem);
@@ -58,15 +59,21 @@ export default function ProductCard({ product }) {
     <div className="group bg-white rounded-xl sm:rounded-2xl p-2.5 border border-[#E8E2D5] hover:border-[#016831]/40 shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between h-full relative">
       {/* ── 1. ছবি (aspect-square / 1:1) + ডিসকাউন্ট / স্টক ব্যাজ ── */}
       <div className="relative aspect-square w-full rounded-lg sm:rounded-xl overflow-hidden bg-[#FAF8F5] border border-[#F0EBE1]">
-        <Link href={`/products/${product.slug || product.id}`} className="block w-full h-full">
+        <Link href={`/products/${product.slug || product.id}`} className="block w-full h-full relative">
+          {!imgLoaded && (
+            <div className="absolute inset-0 bg-stone-100 animate-pulse flex items-center justify-center">
+              <span className="text-xl opacity-30 select-none">🌿</span>
+            </div>
+          )}
           <Image
             key={`${imageSrc}-${retry}`}
             src={imageSrc}
             alt={product.name}
             fill
             unoptimized={isUnoptimizedSrc(imageSrc)}
+            onLoad={() => setImgLoaded(true)}
             onError={handleImageError}
-            className={`object-cover transition-transform duration-500 ${isOutOfStock ? 'grayscale opacity-75' : 'group-hover:scale-105'}`}
+            className={`object-cover transition-opacity duration-300 ${!imgLoaded ? 'opacity-0' : 'opacity-100'} ${isOutOfStock ? 'grayscale opacity-75' : 'group-hover:scale-105 transition-transform duration-500'}`}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
             loading="lazy"
           />

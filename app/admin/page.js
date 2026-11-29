@@ -24,7 +24,7 @@ import {
   LogOut,
   ExternalLink,
   ChevronRight,
-  Database,
+  KeyRound,
   Eye,
   Filter,
   DollarSign,
@@ -55,6 +55,10 @@ import {
   ShoppingCart,
   Copy,
   Settings,
+  ChevronLeft,
+  Image as ImageIcon,
+  CheckSquare,
+  Square,
 } from 'lucide-react';
 
 import { useAuthStore } from '@/store/authStore';
@@ -72,6 +76,9 @@ import ProductImageGalleryManager from '@/components/admin/ProductImageGalleryMa
 import AdminCategoriesView from '@/components/admin/AdminCategoriesView';
 import AdminFlashSaleView from '@/components/admin/AdminFlashSaleView';
 import AdminThemeView from '@/components/admin/AdminThemeView';
+import AdminBannersView from '@/components/admin/AdminBannersView';
+import AdminPagesView from '@/components/admin/AdminPagesView';
+import AdminMediaView from '@/components/admin/AdminMediaView';
 import AdminSettingsView from '@/components/admin/AdminSettingsView';
 import IncompleteOrdersView from '@/components/admin/IncompleteOrdersView';
 import AdminAICopilotModal from '@/components/admin/AdminAICopilotModal';
@@ -84,7 +91,7 @@ import {
 
 export default function AdminDashboardPage() {
   const router = useRouter();
-  const { user, isLoading, logout, checkAuth } = useAuthStore();
+  const { user, isLoading, logout, checkAuth, setUser } = useAuthStore();
 
   // Navigation tab: 'overview' | 'products' | 'orders' | 'reports' | 'crm' | 'marketing' | 'reviews'
   const [activeTab, setActiveTab] = useState('overview');
@@ -138,6 +145,13 @@ export default function AdminDashboardPage() {
     categoryName: '',
     price: '',
     originalPrice: '',
+    costPrice: '',
+    sku: '',
+    weight: '',
+    status: 'active',
+    seoTitle: '',
+    seoDescription: '',
+    imageAlt: '',
     unit: '',
     stock: 10,
     badge: '',
@@ -150,6 +164,7 @@ export default function AdminDashboardPage() {
     harvestDate: '',
     packaging: '',
     purityGuarantee: '',
+    labCertificate: '',
     paymentTerms: '',
     storageTips: '',
     benefits: [],
@@ -159,6 +174,16 @@ export default function AdminDashboardPage() {
     hasVariations: false,
     variations: [],
   };
+
+  // Product Pagination & Bulk Actions State
+  const [productPage, setProductPage] = useState(1);
+  const [productPageSize, setProductPageSize] = useState(20);
+  const [selectedProductIds, setSelectedProductIds] = useState([]);
+  const [bulkActionLoading, setBulkActionLoading] = useState(false);
+  const [showBulkStockPrompt, setShowBulkStockPrompt] = useState(false);
+  const [bulkStockInput, setBulkStockInput] = useState('');
+  const [showBulkCatPrompt, setShowBulkCatPrompt] = useState(false);
+  const [bulkCatInput, setBulkCatInput] = useState('');
 
   const [productFormData, setProductFormData] = useState(initialProductFormState);
   const [productModalTab, setProductModalTab] = useState('basic'); // 'basic' | 'details' | 'benefits'
@@ -175,6 +200,8 @@ export default function AdminDashboardPage() {
   const [orderPaymentFilter, setOrderPaymentFilter] = useState('all');
   const [orderRiskFilter, setOrderRiskFilter] = useState('all');
   const [selectedOrderDetails, setSelectedOrderDetails] = useState(null);
+  const [deleteOrderTarget, setDeleteOrderTarget] = useState(null);
+  const [deletingOrder, setDeletingOrder] = useState(false);
   const [printingOrder, setPrintingOrder] = useState(null);
   const [bookingCourierLoading, setBookingCourierLoading] = useState(false);
   const [copiedTrx, setCopiedTrx] = useState(false);
@@ -183,6 +210,17 @@ export default function AdminDashboardPage() {
   const [adminReviews, setAdminReviews] = useState([]);
   const [loadingAdminReviews, setLoadingAdminReviews] = useState(false);
   const [reviewSearch, setReviewSearch] = useState('');
+  const [reviewFilterStatus, setReviewFilterStatus] = useState('all');
+
+  // Password Change Modal state
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
 
   // General Action feedback
   const [actionMessage, setActionMessage] = useState({ text: '', type: '' });
@@ -398,20 +436,37 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Seed / Initialize Database
-  const handleSeedDatabase = async () => {
-    if (!confirm('আপনি কি ডাটাবেজে প্রাথমিক পণ্য ও অ্যাডমিন সিড করতে চান?')) return;
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPasswordError('');
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setPasswordError('নতুন পাসওয়ার্ড ও নিশ্চিত পাসওয়ার্ড মিলছে না।');
+      return;
+    }
+    setChangingPassword(true);
     try {
-      const res = await fetch('/api/seed', { method: 'POST' });
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          currentPassword: passwordForm.currentPassword,
+          newPassword: passwordForm.newPassword,
+        }),
+      });
       const data = await res.json();
-      if (res.ok) {
-        showNotification(data.message, 'success');
-        loadDashboardData();
-      } else {
-        showNotification(data.message, 'error');
+      if (!res.ok) {
+        setPasswordError(data.message || 'পাসওয়ার্ড পরিবর্তন ব্যর্থ হয়েছে');
+        return;
       }
-    } catch (e) {
-      showNotification('সিড করতে সমস্যা হয়েছে: ' + e.message, 'error');
+      if (data.user) setUser(data.user);
+      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setPasswordModalOpen(false);
+      showNotification(data.message || 'পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে!', 'success');
+    } catch (err) {
+      setPasswordError('পাসওয়ার্ড পরিবর্তন করতে সমস্যা হয়েছে: ' + err.message);
+    } finally {
+      setChangingPassword(false);
     }
   };
 
@@ -470,6 +525,42 @@ export default function AdminDashboardPage() {
       fetchStats();
     } catch (err) {
       showNotification(err.message, 'error');
+    }
+  };
+
+  // Bulk actions on selected products
+  const handleBulkAction = async (action, value) => {
+    if (!selectedProductIds || selectedProductIds.length === 0) {
+      showNotification('অন্তত একটি পণ্য নির্বাচন করুন', 'error');
+      return;
+    }
+
+    try {
+      setBulkActionLoading(true);
+      const res = await fetch('/api/products/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          productIds: selectedProductIds,
+          value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || 'বাল্ক অ্যাকশন ব্যর্থ হয়েছে');
+      }
+
+      showNotification(data.message, 'success');
+      setSelectedProductIds([]);
+      setShowBulkStockPrompt(false);
+      setShowBulkCatPrompt(false);
+      fetchProducts();
+      fetchStats();
+    } catch (err) {
+      showNotification(err.message, 'error');
+    } finally {
+      setBulkActionLoading(false);
     }
   };
 
@@ -566,6 +657,13 @@ export default function AdminDashboardPage() {
       categoryName: prod.categoryName || (effectiveCategories.find((c) => (c.slug || c.id) === prod.category)?.name) || '',
       price: prod.price || '',
       originalPrice: prod.originalPrice || '',
+      costPrice: prod.costPrice !== undefined && prod.costPrice !== null ? prod.costPrice : '',
+      sku: prod.sku || '',
+      weight: prod.weight || '',
+      status: prod.status || 'active',
+      seoTitle: prod.seoTitle || '',
+      seoDescription: prod.seoDescription || '',
+      imageAlt: prod.imageAlt || '',
       unit: prod.unit || '',
       stock: prod.stock !== undefined ? prod.stock : 10,
       badge: prod.badge || '',
@@ -578,6 +676,7 @@ export default function AdminDashboardPage() {
       harvestDate: prod.harvestDate || '',
       packaging: prod.packaging || '',
       purityGuarantee: prod.purityGuarantee || '',
+      labCertificate: prod.labCertificate || '',
       paymentTerms: prod.paymentTerms || '',
       storageTips: prod.storageTips || '',
       benefits: Array.isArray(prod.benefits) ? [...prod.benefits] : [],
@@ -742,31 +841,43 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Safe Order Delete with Automatic Stock Inventory Restoration
-  const handleDeleteOrder = async (orderId, orderNum) => {
-    if (
-      !confirm(
-        `আপনি কি নিশ্চিত যে #${orderNum} অর্ডারটি ডিলিট করতে চান?\n\nযদি অর্ডারটি সক্রিয় থাকে, তবে পণ্যের স্টক স্বয়ংক্রিয়ভাবে ইনভেন্টরিতে ফেরত যাবে।`
-      )
-    ) {
-      return;
-    }
+  // Open custom confirmation modal before deleting an order (avoids suppressed native confirm dialogs)
+  const handleDeleteOrder = (orderId, orderNum, orderStatus = '') => {
+    if (!orderId) return;
+    setDeleteOrderTarget({
+      id: orderId,
+      orderNumber: orderNum || orderId,
+      orderStatus,
+    });
+  };
+
+  const confirmDeleteOrder = async () => {
+    if (!deleteOrderTarget || deletingOrder) return;
+    const { id: orderId } = deleteOrderTarget;
+    setDeletingOrder(true);
     try {
-      const res = await fetch(`/api/orders/${orderId}`, { method: 'DELETE' });
+      const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
       const data = await res.json();
       if (res.ok) {
         showNotification(data.message || 'অর্ডারটি সফলভাবে ডিলিট করা হয়েছে', 'success');
-        if (selectedOrderDetails && selectedOrderDetails._id === orderId) {
+        setOrders((prev) => prev.filter((o) => (o._id || o.orderNumber) !== orderId && o.orderNumber !== orderId));
+        if (selectedOrderDetails && (selectedOrderDetails._id === orderId || selectedOrderDetails.orderNumber === orderId)) {
           setSelectedOrderDetails(null);
         }
+        setDeleteOrderTarget(null);
         fetchOrders();
         fetchStats();
         fetchProducts();
       } else {
-        showNotification(data.message, 'error');
+        showNotification(data.message || 'অর্ডার ডিলিট করা যায়নি', 'error');
       }
     } catch (err) {
       showNotification('অর্ডার ডিলিট করতে সমস্যা হয়েছে: ' + err.message, 'error');
+    } finally {
+      setDeletingOrder(false);
     }
   };
 
@@ -817,10 +928,22 @@ export default function AdminDashboardPage() {
       productStockFilter === 'all'
         ? true
         : productStockFilter === 'low'
-        ? stockVal > 0 && stockVal <= 5
-        : stockVal <= 0;
+          ? stockVal > 0 && stockVal <= 5
+          : stockVal <= 0;
     return matchesSearch && matchesCat && matchesStock;
   });
+
+  // Product Pagination computation
+  const totalProductPages = Math.max(1, Math.ceil(filteredProducts.length / productPageSize));
+  const safeProductPage = Math.min(productPage, totalProductPages);
+  const paginatedProducts = filteredProducts.slice(
+    (safeProductPage - 1) * productPageSize,
+    safeProductPage * productPageSize
+  );
+
+  const allCurrentPageSelected =
+    paginatedProducts.length > 0 &&
+    paginatedProducts.every((p) => selectedProductIds.includes(p._id || p.id));
 
   // Enhanced Multi-Criteria Filter for Orders (Bengali numerals normalization, phone, items, city, risk, payment)
   const normalizeDigits = (str) =>
@@ -881,11 +1004,10 @@ export default function AdminDashboardPage() {
             <button
               onClick={handleToggleMute}
               title={audioMuted ? 'সাউন্ড নিঃশব্দ আছে (চালু করতে ক্লিক করুন)' : 'লাইভ সাউন্ড সক্রিয় আছে'}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition-all ${
-                audioMuted
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition-all ${audioMuted
                   ? 'bg-red-500/20 text-red-300 border border-red-500/30'
                   : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-              }`}
+                }`}
             >
               {audioMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-amber-400 animate-pulse" />}
               <span className="hidden md:inline">{audioMuted ? 'সাউন্ড বন্ধ' : 'লাইভ অডিও চালু'}</span>
@@ -901,16 +1023,18 @@ export default function AdminDashboardPage() {
               <span>টেস্ট</span>
             </button>
 
-            {isAdmin && (
-              <button
-                onClick={handleSeedDatabase}
-                title="ডাটাবেজ সিড/রিসেট"
-                className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 bg-white/10 hover:bg-white/20 rounded-xl transition-colors text-amber-300"
-              >
-                <Database className="w-3.5 h-3.5" />
-                <span>সিড</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                setPasswordError('');
+                setPasswordModalOpen(true);
+              }}
+              title="অ্যাডমিন পাসওয়ার্ড পরিবর্তন করুন"
+              className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 bg-white/10 hover:bg-white/20 rounded-xl transition-colors text-amber-300 font-bold cursor-pointer"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>পাসওয়ার্ড</span>
+            </button>
 
             <Link
               href="/"
@@ -981,9 +1105,8 @@ export default function AdminDashboardPage() {
       {/* Action Notification Alert */}
       {actionMessage.text && (
         <div
-          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-xl text-xs font-bold transition-all flex items-center gap-2 ${
-            actionMessage.type === 'error' ? 'bg-red-600 text-white' : 'bg-[#016831] text-white'
-          }`}
+          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-xl text-xs font-bold transition-all flex items-center gap-2 ${actionMessage.type === 'error' ? 'bg-red-600 text-white' : 'bg-[#016831] text-white'
+            }`}
         >
           <CheckCircle className="w-4 h-4 text-[#F59E0B]" />
           <span>{actionMessage.text}</span>
@@ -1039,11 +1162,10 @@ export default function AdminDashboardPage() {
           <div className="flex items-center gap-1 sm:gap-2 flex-wrap">
             <button
               onClick={() => setActiveTab('overview')}
-              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                activeTab === 'overview'
+              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'overview'
                   ? 'bg-[#016831] text-white shadow-sm'
                   : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
-              }`}
+                }`}
             >
               <LayoutDashboard className="w-4 h-4" />
               <span>ওভারভিউ</span>
@@ -1051,11 +1173,10 @@ export default function AdminDashboardPage() {
 
             <button
               onClick={() => setActiveTab('orders')}
-              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                activeTab === 'orders'
+              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'orders'
                   ? 'bg-[#016831] text-white shadow-sm'
                   : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
-              }`}
+                }`}
             >
               <ShoppingBag className="w-4 h-4" />
               <span>অর্ডার সমূহ ({orders.length})</span>
@@ -1063,11 +1184,10 @@ export default function AdminDashboardPage() {
 
             <button
               onClick={() => setActiveTab('incomplete-orders')}
-              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                activeTab === 'incomplete-orders'
+              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'incomplete-orders'
                   ? 'bg-[#016831] text-white shadow-sm'
                   : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
-              }`}
+                }`}
             >
               <ShoppingCart className="w-4 h-4 text-amber-500" />
               <span>অসম্পূর্ণ অর্ডার</span>
@@ -1075,11 +1195,10 @@ export default function AdminDashboardPage() {
 
             <button
               onClick={() => setActiveTab('products')}
-              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                activeTab === 'products'
+              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'products'
                   ? 'bg-[#016831] text-white shadow-sm'
                   : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
-              }`}
+                }`}
             >
               <Package className="w-4 h-4" />
               <span>পণ্য ও ইনভেন্টরি ({products.length})</span>
@@ -1089,11 +1208,10 @@ export default function AdminDashboardPage() {
             {isManagerOrAdmin && (
               <button
                 onClick={() => setActiveTab('reports')}
-                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                  activeTab === 'reports'
+                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'reports'
                     ? 'bg-[#016831] text-white shadow-sm'
                     : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
-                }`}
+                  }`}
               >
                 <DollarSign className="w-4 h-4 text-[#F59E0B]" />
                 <span>সেলস রিপোর্ট</span>
@@ -1104,11 +1222,10 @@ export default function AdminDashboardPage() {
             {isManagerOrAdmin && (
               <button
                 onClick={() => setActiveTab('crm')}
-                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                  activeTab === 'crm'
+                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'crm'
                     ? 'bg-[#016831] text-white shadow-sm'
                     : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
-                }`}
+                  }`}
               >
                 <Users className="w-4 h-4" />
                 <span>কাস্টমার CRM ও LTV</span>
@@ -1119,11 +1236,10 @@ export default function AdminDashboardPage() {
             {isManagerOrAdmin && (
               <button
                 onClick={() => setActiveTab('marketing')}
-                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                  activeTab === 'marketing'
+                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'marketing'
                     ? 'bg-[#016831] text-white shadow-sm'
                     : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
-                }`}
+                  }`}
               >
                 <Tag className="w-4 h-4" />
                 <span>কুপন ও কার্ট</span>
@@ -1134,11 +1250,10 @@ export default function AdminDashboardPage() {
             {isManagerOrAdmin && (
               <button
                 onClick={() => setActiveTab('categories')}
-                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                  activeTab === 'categories'
+                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'categories'
                     ? 'bg-[#016831] text-white shadow-sm'
                     : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
-                }`}
+                  }`}
               >
                 <FolderPlus className="w-4 h-4 text-[#FAB116]" />
                 <span>ক্যাটাগরি সমূহ</span>
@@ -1149,11 +1264,10 @@ export default function AdminDashboardPage() {
             {isManagerOrAdmin && (
               <button
                 onClick={() => setActiveTab('flash-sale')}
-                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                  activeTab === 'flash-sale'
+                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'flash-sale'
                     ? 'bg-[#016831] text-white shadow-sm'
                     : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
-                }`}
+                  }`}
               >
                 <Flame className="w-4 h-4 text-red-500 fill-current" />
                 <span>ধামাকা অফার</span>
@@ -1164,14 +1278,55 @@ export default function AdminDashboardPage() {
             {isManagerOrAdmin && (
               <button
                 onClick={() => setActiveTab('theme')}
-                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                  activeTab === 'theme'
+                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'theme'
                     ? 'bg-[#016831] text-white shadow-sm'
                     : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
-                }`}
+                  }`}
               >
                 <Palette className="w-4 h-4 text-[#FAB116]" />
                 <span>কালার ও থিম</span>
+              </button>
+            )}
+
+            {/* RBAC: Banner & Homepage Management */}
+            {isManagerOrAdmin && (
+              <button
+                onClick={() => setActiveTab('banners')}
+                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'banners'
+                    ? 'bg-[#016831] text-white shadow-sm'
+                    : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
+                  }`}
+              >
+                <Layers className="w-4 h-4 text-[#FAB116]" />
+                <span>ব্যানার ও হোমপেজ</span>
+              </button>
+            )}
+
+            {/* RBAC: Pages & Policies Editor */}
+            {isManagerOrAdmin && (
+              <button
+                onClick={() => setActiveTab('pages')}
+                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'pages'
+                    ? 'bg-[#016831] text-white shadow-sm'
+                    : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
+                  }`}
+              >
+                <FileText className="w-4 h-4 text-[#FAB116]" />
+                <span>পেজ ও পলিসি</span>
+              </button>
+            )}
+
+            {/* RBAC: Media Library */}
+            {isManagerOrAdmin && (
+              <button
+                onClick={() => setActiveTab('media')}
+                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'media'
+                    ? 'bg-[#016831] text-white shadow-sm'
+                    : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
+                  }`}
+              >
+                <ImageIcon className="w-4 h-4 text-[#FAB116]" />
+                <span>মিডিয়া লাইব্রেরি</span>
               </button>
             )}
 
@@ -1179,11 +1334,10 @@ export default function AdminDashboardPage() {
             {isManagerOrAdmin && (
               <button
                 onClick={() => setActiveTab('settings')}
-                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                  activeTab === 'settings'
+                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'settings'
                     ? 'bg-[#016831] text-white shadow-sm'
                     : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
-                }`}
+                  }`}
               >
                 <Settings className="w-4 h-4 text-[#FAB116]" />
                 <span>ওয়েবসাইট সেটিংস</span>
@@ -1192,11 +1346,10 @@ export default function AdminDashboardPage() {
 
             <button
               onClick={() => setActiveTab('reviews')}
-              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                activeTab === 'reviews'
+              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'reviews'
                   ? 'bg-[#016831] text-white shadow-sm'
                   : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
-              }`}
+                }`}
             >
               <Star className="w-4 h-4 text-[#F59E0B] fill-current" />
               <span>লাইভ রিভিউ ({adminReviews.length})</span>
@@ -1275,10 +1428,18 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
                 <div className="text-2xl font-black text-[#016831]">
-                  ৳{stats?.todaySales ? stats.todaySales.toLocaleString('bn-BD') : 0}
+                  {loadingStats ? (
+                    <div className="h-8 w-28 bg-slate-200 animate-pulse rounded-lg" />
+                  ) : (
+                    `৳${stats?.todaySales ? stats.todaySales.toLocaleString('bn-BD') : 0}`
+                  )}
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  আজকের অর্ডার: {stats?.todayOrders || 0} টি
+                  {loadingStats ? (
+                    <div className="h-3 w-20 bg-slate-100 animate-pulse rounded mt-1" />
+                  ) : (
+                    `আজকের অর্ডার: ${stats?.todayOrders || 0} টি`
+                  )}
                 </div>
               </div>
 
@@ -1291,10 +1452,18 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
                 <div className="text-2xl font-black text-blue-700">
-                  {stats?.activeOrders || 0} টি
+                  {loadingStats ? (
+                    <div className="h-8 w-16 bg-slate-200 animate-pulse rounded-lg" />
+                  ) : (
+                    `${stats?.activeOrders || 0} টি`
+                  )}
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  পেন্ডিং: {stats?.pendingOrders || 0} • হোল্ড: {stats?.holdOrders || 0}
+                  {loadingStats ? (
+                    <div className="h-3 w-28 bg-slate-100 animate-pulse rounded mt-1" />
+                  ) : (
+                    `পেন্ডিং: ${stats?.pendingOrders || 0} • হোল্ড: ${stats?.holdOrders || 0}`
+                  )}
                 </div>
               </div>
 
@@ -1307,9 +1476,19 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
                 <div className="text-2xl font-black text-amber-600">
-                  {stats?.pendingTasks || 0} টি
+                  {loadingStats ? (
+                    <div className="h-8 w-16 bg-slate-200 animate-pulse rounded-lg" />
+                  ) : (
+                    `${stats?.pendingTasks || 0} টি`
+                  )}
                 </div>
-                <div className="text-[11px] text-slate-400">যাচাই, কল অথবা রিস্টক আবশ্যক</div>
+                <div className="text-[11px] text-slate-400">
+                  {loadingStats ? (
+                    <div className="h-3 w-32 bg-slate-100 animate-pulse rounded mt-1" />
+                  ) : (
+                    'যাচাই, কল অথবা রিস্টক আবশ্যক'
+                  )}
+                </div>
               </div>
 
               {/* Card 4: Total Revenue (or Total Stock for Staff) */}
@@ -1322,10 +1501,18 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
                   <div className="text-2xl font-black text-[#016831]">
-                    ৳{stats?.totalRevenue ? stats.totalRevenue.toLocaleString('bn-BD') : 0}
+                    {loadingStats ? (
+                      <div className="h-8 w-28 bg-slate-200 animate-pulse rounded-lg" />
+                    ) : (
+                      `৳${stats?.totalRevenue ? stats.totalRevenue.toLocaleString('bn-BD') : 0}`
+                    )}
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    মোট ডেলিভার্ড: {stats?.deliveredOrders || 0} টি
+                    {loadingStats ? (
+                      <div className="h-3 w-24 bg-slate-100 animate-pulse rounded mt-1" />
+                    ) : (
+                      `মোট ডেলিভার্ড: ${stats?.deliveredOrders || 0} টি`
+                    )}
                   </div>
                 </div>
               ) : (
@@ -1392,11 +1579,10 @@ export default function AdminDashboardPage() {
                         return (
                           <tr
                             key={order._id || order.orderNumber}
-                            className={`transition-colors ${
-                              isHighRisk
+                            className={`transition-colors ${isHighRisk
                                 ? 'bg-red-50/80 border-l-4 border-red-500 hover:bg-red-100/50'
                                 : 'hover:bg-emerald-50/20'
-                            }`}
+                              }`}
                           >
                             <td className="py-3 px-4 font-mono font-bold text-[#016831]">
                               #{order.orderNumber}
@@ -1418,13 +1604,12 @@ export default function AdminDashboardPage() {
                             </td>
                             <td className="py-3 px-4">
                               <span
-                                className={`capitalize font-bold text-[10px] px-2 py-0.5 rounded-full ${
-                                  order.orderStatus === 'hold'
+                                className={`capitalize font-bold text-[10px] px-2 py-0.5 rounded-full ${order.orderStatus === 'hold'
                                     ? 'bg-red-600 text-white'
                                     : order.orderStatus === 'delivered'
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : 'bg-amber-100 text-amber-800'
-                                }`}
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : 'bg-amber-100 text-amber-800'
+                                  }`}
                               >
                                 {order.orderStatus}
                               </span>
@@ -1592,11 +1777,10 @@ export default function AdminDashboardPage() {
                         return (
                           <tr
                             key={order._id || order.orderNumber}
-                            className={`transition-colors ${
-                              isHighRisk
+                            className={`transition-colors ${isHighRisk
                                 ? 'bg-red-50/80 border-l-4 border-red-500 hover:bg-red-100/50'
                                 : 'hover:bg-emerald-50/20'
-                            }`}
+                              }`}
                           >
                             {/* 1. Order ID & Courier */}
                             <td className="py-3 px-4">
@@ -1704,11 +1888,10 @@ export default function AdminDashboardPage() {
                                     )
                                   }
                                   title="পেমেন্ট স্ট্যাটাস পরিবর্তন করতে ক্লিক করুন"
-                                  className={`inline-flex items-center gap-1 font-bold text-[10px] px-1.5 py-0.5 rounded cursor-pointer border transition-colors ${
-                                    order.paymentStatus === 'paid'
+                                  className={`inline-flex items-center gap-1 font-bold text-[10px] px-1.5 py-0.5 rounded cursor-pointer border transition-colors ${order.paymentStatus === 'paid'
                                       ? 'bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200'
                                       : 'bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200'
-                                  }`}
+                                    }`}
                                 >
                                   {order.paymentStatus === 'paid' ? '✓ পেইড' : '⏳ বকেয়া'}
                                 </button>
@@ -1741,19 +1924,18 @@ export default function AdminDashboardPage() {
                                 onChange={(e) =>
                                   handleUpdateOrderStatus(order._id, e.target.value)
                                 }
-                                className={`py-1 px-2 rounded-lg text-xs font-bold border outline-none cursor-pointer ${
-                                  order.orderStatus === 'hold'
+                                className={`py-1 px-2 rounded-lg text-xs font-bold border outline-none cursor-pointer ${order.orderStatus === 'hold'
                                     ? 'bg-red-600 text-white border-red-700'
                                     : order.orderStatus === 'pending'
-                                    ? 'bg-amber-50 text-amber-800 border-amber-300'
-                                    : order.orderStatus === 'processing'
-                                    ? 'bg-blue-50 text-blue-800 border-blue-300'
-                                    : order.orderStatus === 'shipped'
-                                    ? 'bg-purple-50 text-purple-800 border-purple-300'
-                                    : order.orderStatus === 'delivered'
-                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                                    : 'bg-red-50 text-red-800 border-red-300'
-                                }`}
+                                      ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                      : order.orderStatus === 'processing'
+                                        ? 'bg-blue-50 text-blue-800 border-blue-300'
+                                        : order.orderStatus === 'shipped'
+                                          ? 'bg-purple-50 text-purple-800 border-purple-300'
+                                          : order.orderStatus === 'delivered'
+                                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                            : 'bg-red-50 text-red-800 border-red-300'
+                                  }`}
                               >
                                 <option value="hold">🔴 হোল্ড (Hold)</option>
                                 <option value="pending">পেন্ডিং (Pending)</option>
@@ -1791,9 +1973,11 @@ export default function AdminDashboardPage() {
                                 <Eye className="w-4 h-4" />
                               </button>
                               <button
-                                onClick={() => handleDeleteOrder(order._id, order.orderNumber)}
+                                type="button"
+                                onClick={() => handleDeleteOrder(order._id || order.orderNumber, order.orderNumber, order.orderStatus)}
                                 className="p-1.5 text-red-600 hover:bg-red-100 rounded-lg transition-colors cursor-pointer"
                                 title="অর্ডার ডিলিট করুন (ইনভেন্টরি স্টক স্বয়ংক্রিয়ভাবে ফেরত যাবে)"
+                                aria-label={`Delete order ${order.orderNumber}`}
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -1867,29 +2051,231 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
+            {/* Bulk Action Toolbar for Products */}
+            {selectedProductIds.length > 0 && isManagerOrAdmin && (
+              <div className="bg-[#014D24] text-white p-3.5 px-4 rounded-2xl shadow-lg flex flex-wrap items-center justify-between gap-3 animate-slideDown">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#FAB116] animate-pulse" />
+                  <span className="font-black text-xs">
+                    {selectedProductIds.length}টি পণ্য নির্বাচিত হয়েছে
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Status Toggle */}
+                  <button
+                    type="button"
+                    disabled={bulkActionLoading}
+                    onClick={() => handleBulkAction('status', 'active')}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all shadow-xs active:scale-95 disabled:opacity-50"
+                  >
+                    সক্রিয় (Active) করুন
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkActionLoading}
+                    onClick={() => handleBulkAction('status', 'draft')}
+                    className="px-3 py-1.5 rounded-xl bg-stone-700 hover:bg-stone-600 text-white font-bold text-xs transition-all shadow-xs active:scale-95 disabled:opacity-50"
+                  >
+                    ড্রাফট (Draft) করুন
+                  </button>
+
+                  {/* Stock Quick Update */}
+                  {showBulkStockPrompt ? (
+                    <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-xl">
+                      <input
+                        type="number"
+                        min="0"
+                        value={bulkStockInput}
+                        onChange={(e) => setBulkStockInput(e.target.value)}
+                        placeholder="নতুন স্টক সংখ্যা"
+                        className="w-24 px-2 py-1 rounded-lg bg-white text-stone-900 text-xs font-bold font-mono outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={bulkActionLoading || !bulkStockInput}
+                        onClick={() => handleBulkAction('stock', bulkStockInput)}
+                        className="px-2.5 py-1 rounded-lg bg-[#FAB116] text-stone-950 font-black text-xs hover:bg-amber-400 disabled:opacity-50"
+                      >
+                        প্রয়োগ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowBulkStockPrompt(false)}
+                        className="text-stone-300 hover:text-white text-xs px-1"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowBulkStockPrompt(true)}
+                      className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs transition-all"
+                    >
+                      স্টক আপডেট
+                    </button>
+                  )}
+
+                  {/* Category Bulk Change */}
+                  {showBulkCatPrompt ? (
+                    <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-xl">
+                      <select
+                        value={bulkCatInput}
+                        onChange={(e) => setBulkCatInput(e.target.value)}
+                        className="px-2 py-1 rounded-lg bg-white text-stone-900 text-xs font-bold outline-none"
+                      >
+                        <option value="">-- ক্যাটাগরি বেছে নিন --</option>
+                        {effectiveCategories.map((c) => (
+                          <option key={c.slug || c.id} value={c.slug || c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={bulkActionLoading || !bulkCatInput}
+                        onClick={() => {
+                          const catObj = effectiveCategories.find(
+                            (c) => (c.slug || c.id) === bulkCatInput
+                          );
+                          handleBulkAction('category', {
+                            category: bulkCatInput,
+                            categoryName: catObj ? catObj.name : bulkCatInput,
+                          });
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-[#FAB116] text-stone-950 font-black text-xs hover:bg-amber-400 disabled:opacity-50"
+                      >
+                        প্রয়োগ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowBulkCatPrompt(false)}
+                        className="text-stone-300 hover:text-white text-xs px-1"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowBulkCatPrompt(true)}
+                      className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs transition-all"
+                    >
+                      ক্যাটাগরি পরিবর্তন
+                    </button>
+                  )}
+
+                  {/* Bulk Delete */}
+                  <button
+                    type="button"
+                    disabled={bulkActionLoading}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          `আপনি কি নিশ্চিত যে নির্বাচিত ${selectedProductIds.length}টি পণ্য মুছে ফেলতে চান?`
+                        )
+                      ) {
+                        handleBulkAction('delete', true);
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-red-600/80 hover:bg-red-600 text-white font-bold text-xs transition-all flex items-center gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>মুছে ফেলুন</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedProductIds([])}
+                    className="text-stone-300 hover:text-white text-xs font-medium ml-2 underline"
+                  >
+                    নির্বাচন বাতিল
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Products Table */}
             <div className="bg-white rounded-3xl border border-[#E8E2D5] shadow-sm overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left">
                   <thead className="bg-[#FDFBF7] text-slate-600 font-bold border-b border-[#E8E2D5]">
                     <tr>
-                      <th className="py-3 px-4">ছবি</th>
-                      <th className="py-3 px-4">পণ্যের নাম ও ভ্যারিয়েশন</th>
+                      <th className="py-3 px-3 w-10 text-center">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (allCurrentPageSelected) {
+                              const pageIds = paginatedProducts.map((p) => p._id || p.id);
+                              setSelectedProductIds((prev) =>
+                                prev.filter((id) => !pageIds.includes(id))
+                              );
+                            } else {
+                              const pageIds = paginatedProducts.map((p) => p._id || p.id);
+                              setSelectedProductIds((prev) => [
+                                ...prev,
+                                ...pageIds.filter((id) => !prev.includes(id)),
+                              ]);
+                            }
+                          }}
+                          className="text-stone-500 hover:text-[#016831]"
+                          title="এই পেজের সব পণ্য নির্বাচন করুন"
+                        >
+                          {allCurrentPageSelected ? (
+                            <CheckSquare className="w-4 h-4 text-[#016831]" />
+                          ) : (
+                            <Square className="w-4 h-4 text-stone-300" />
+                          )}
+                        </button>
+                      </th>
+                      <th className="py-3 px-3">ছবি</th>
+                      <th className="py-3 px-4">পণ্যের নাম, এসকেইউ ও ভ্যারিয়েশন</th>
                       <th className="py-3 px-4">ক্যাটাগরি</th>
-                      <th className="py-3 px-4">মূল্য (৳)</th>
+                      <th className="py-3 px-4">মূল্য ও লাভ (৳)</th>
                       <th className="py-3 px-4">স্টক মনিটর</th>
+                      <th className="py-3 px-4">স্ট্যাটাস</th>
                       <th className="py-3 px-4 text-right">অ্যাকশন</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E8E2D5]">
-                    {filteredProducts.map((prod) => {
+                    {paginatedProducts.map((prod) => {
+                      const prodId = prod._id || prod.id;
+                      const isSelected = selectedProductIds.includes(prodId);
                       const stockVal = prod.stock !== undefined ? prod.stock : 10;
                       const isLowStock = stockVal > 0 && stockVal <= 5;
                       const isOutOfStock = stockVal <= 0;
+                      const isDraft = prod.status === 'draft';
 
                       return (
-                        <tr key={prod._id || prod.id} className="hover:bg-emerald-50/20">
-                          <td className="py-3 px-4">
+                        <tr
+                          key={prodId}
+                          className={`hover:bg-emerald-50/20 transition-colors ${
+                            isSelected ? 'bg-emerald-50/40' : ''
+                          }`}
+                        >
+                          <td className="py-3 px-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isSelected) {
+                                  setSelectedProductIds((prev) =>
+                                    prev.filter((id) => id !== prodId)
+                                  );
+                                } else {
+                                  setSelectedProductIds((prev) => [...prev, prodId]);
+                                }
+                              }}
+                              className="text-stone-500 hover:text-[#016831]"
+                            >
+                              {isSelected ? (
+                                <CheckSquare className="w-4 h-4 text-[#016831]" />
+                              ) : (
+                                <Square className="w-4 h-4 text-stone-300" />
+                              )}
+                            </button>
+                          </td>
+                          <td className="py-3 px-3">
                             <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-[#FEF3C7] border border-[#E8E2D5]">
                               <Image
                                 src={prod.image || 'https://images.unsplash.com/photo-1587049352846-4a222e784d38'}
@@ -1901,8 +2287,18 @@ export default function AdminDashboardPage() {
                             </div>
                           </td>
                           <td className="py-3 px-4">
-                            <div className="font-bold text-[#016831] text-xs">{prod.name}</div>
-                            <div className="text-[11px] text-slate-400">{prod.unit}</div>
+                            <div className="font-bold text-[#016831] text-xs flex items-center gap-1.5">
+                              <span>{prod.name}</span>
+                              {prod.sku && (
+                                <span className="text-[10px] font-mono bg-stone-100 text-stone-600 px-1.5 py-0.2 rounded border border-stone-200">
+                                  {prod.sku}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-400">
+                              {prod.unit}
+                              {prod.weight ? ` • ${prod.weight}` : ''}
+                            </div>
                             {prod.hasVariations && prod.variations?.length > 0 && (
                               <div className="mt-1 flex items-center gap-1">
                                 <span className="bg-purple-100 text-purple-900 font-bold text-[9px] px-1.5 py-0.5 rounded">
@@ -1923,6 +2319,11 @@ export default function AdminDashboardPage() {
                                 ৳{prod.originalPrice}
                               </div>
                             )}
+                            {prod.costPrice && (
+                              <div className="text-[10px] text-stone-500 font-mono">
+                                ক্রয়: ৳{prod.costPrice} (লাভ: ৳{prod.price - prod.costPrice})
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-4">
                             {isOutOfStock ? (
@@ -1941,19 +2342,32 @@ export default function AdminDashboardPage() {
                               </span>
                             )}
                           </td>
+                          <td className="py-3 px-4">
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                isDraft
+                                  ? 'bg-stone-100 text-stone-600 border border-stone-200'
+                                  : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                              }`}
+                            >
+                              {isDraft ? 'ড্রাফট (Draft)' : 'সক্রিয় (Active)'}
+                            </span>
+                          </td>
                           <td className="py-3 px-4 text-right space-x-1">
                             {isManagerOrAdmin && (
                               <>
                                 <button
                                   onClick={() => handleOpenEditProduct(prod)}
-                                  className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                                  className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                                   title="সম্পাদনা করুন"
                                 >
                                   <Edit2 className="w-4 h-4" />
                                 </button>
                                 <button
-                                  onClick={() => handleDeleteProduct(prod._id || prod.id, prod.name)}
-                                  className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                  onClick={() =>
+                                    handleDeleteProduct(prod._id || prod.id, prod.name)
+                                  }
+                                  className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
                                   title="মুছে ফেলুন"
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -1966,6 +2380,74 @@ export default function AdminDashboardPage() {
                     })}
                   </tbody>
                 </table>
+              </div>
+
+              {/* ── Products List Pagination Footer ── */}
+              <div className="p-3.5 sm:p-4 bg-[#FDFBF7] border-t border-[#E8E2D5] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-3 text-stone-600 font-medium">
+                  <span>
+                    পৃষ্ঠা <strong>{safeProductPage}</strong> এর মধ্যে <strong>{totalProductPages}</strong>{' '}
+                    (মোট <strong>{filteredProducts.length}</strong>টি পণ্য)
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-stone-400">প্রতি পৃষ্ঠায়:</span>
+                    <select
+                      value={productPageSize}
+                      onChange={(e) => {
+                        setProductPageSize(Number(e.target.value));
+                        setProductPage(1);
+                      }}
+                      className="py-1 px-2 rounded-lg border border-stone-200 bg-white text-xs font-bold outline-none cursor-pointer"
+                    >
+                      <option value={10}>১০টি</option>
+                      <option value={20}>২০টি (ডিফল্ট)</option>
+                      <option value={50}>৫০টি</option>
+                      <option value={100}>১০০টি</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Page Navigation Buttons */}
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={safeProductPage <= 1}
+                    onClick={() => setProductPage((p) => Math.max(1, p - 1))}
+                    className="p-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                    title="পূর্ববর্তী পৃষ্ঠা"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+
+                  {[...Array(totalProductPages)].map((_, i) => {
+                    const pageNum = i + 1;
+                    const isActive = pageNum === safeProductPage;
+                    return (
+                      <button
+                        key={pageNum}
+                        type="button"
+                        onClick={() => setProductPage(pageNum)}
+                        className={`w-7 h-7 rounded-lg font-bold text-xs transition-all ${
+                          isActive
+                            ? 'bg-[#016831] text-white shadow-xs'
+                            : 'bg-white border border-stone-200 text-stone-700 hover:bg-stone-50'
+                        }`}
+                      >
+                        {pageNum}
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    disabled={safeProductPage >= totalProductPages}
+                    onClick={() => setProductPage((p) => Math.min(totalProductPages, p + 1))}
+                    className="p-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                    title="পরবর্তী পৃষ্ঠা"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1996,7 +2478,7 @@ export default function AdminDashboardPage() {
                   <span>গ্রাহকদের লাইভ প্রোডাক্ট রিভিউ ও ফিডব্যাক ({adminReviews.length})</span>
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  ওয়েবসাইটে প্রদর্শিত সকল কাস্টমার রিভিউ ও রেটিং পর্যবেক্ষণ করুন
+                  ওয়েবসাইটে প্রদর্শিত সকল কাস্টমার রিভিউ ও রেটিং মডারেশন (অনুমোদন, বাতিল ও ডিলিট) করুন
                 </p>
               </div>
 
@@ -2012,6 +2494,38 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
+            {/* Status Filter Tabs */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {[
+                { id: 'all', label: `সব রিভিউ (${adminReviews.length})` },
+                {
+                  id: 'pending',
+                  label: `অপেক্ষমান (${adminReviews.filter((r) => r.status === 'pending').length})`,
+                },
+                {
+                  id: 'approved',
+                  label: `অনুমোদিত (${adminReviews.filter((r) => r.status === 'approved' || r.isApproved).length})`,
+                },
+                {
+                  id: 'rejected',
+                  label: `বাতিল/লুকানো (${adminReviews.filter((r) => r.status === 'rejected' || r.status === 'hidden').length})`,
+                },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setReviewFilterStatus(tab.id)}
+                  type="button"
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                    reviewFilterStatus === tab.id
+                      ? 'bg-[#016831] text-white shadow-xs'
+                      : 'bg-white text-slate-600 border border-[#E8E2D5] hover:bg-slate-50'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
             <div className="bg-white rounded-3xl border border-[#E8E2D5] shadow-sm overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -2021,25 +2535,32 @@ export default function AdminDashboardPage() {
                       <th className="p-4">গ্রাহক</th>
                       <th className="p-4">রেটিং</th>
                       <th className="p-4">মন্তব্য</th>
+                      <th className="p-4">স্ট্যাটাস</th>
                       <th className="p-4">তারিখ</th>
-                      <th className="p-4 text-center">মুছুন</th>
+                      <th className="p-4 text-center">অ্যাকশন</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E8E2D5]">
                     {loadingAdminReviews ? (
                       <tr>
-                        <td colSpan="6" className="p-8 text-center text-slate-400">
+                        <td colSpan="7" className="p-8 text-center text-slate-400">
                           রিভিউ লোড হচ্ছে...
                         </td>
                       </tr>
                     ) : adminReviews.length === 0 ? (
                       <tr>
-                        <td colSpan="6" className="p-8 text-center text-slate-400">
+                        <td colSpan="7" className="p-8 text-center text-slate-400">
                           কোনো রিভিউ পাওয়া যায়নি
                         </td>
                       </tr>
                     ) : (
                       adminReviews
+                        .filter((r) => {
+                          if (reviewFilterStatus === 'pending') return r.status === 'pending';
+                          if (reviewFilterStatus === 'approved') return r.status === 'approved' || r.isApproved;
+                          if (reviewFilterStatus === 'rejected') return r.status === 'rejected' || r.status === 'hidden';
+                          return true;
+                        })
                         .filter((r) =>
                           reviewSearch
                             ? r.productName?.toLowerCase().includes(reviewSearch.toLowerCase()) ||
@@ -2055,6 +2576,11 @@ export default function AdminDashboardPage() {
                             <td className="p-4">
                               <div className="font-bold text-slate-900">{rev.userName}</div>
                               <div className="text-[10px] text-slate-400">{rev.userPhone}</div>
+                              {rev.isVerifiedPurchase && (
+                                <span className="inline-block mt-0.5 text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-1 rounded font-bold">
+                                  যাচাইকৃত ক্রেতা
+                                </span>
+                              )}
                             </td>
                             <td className="p-4">
                               <div className="flex items-center gap-1 text-[#F59E0B]">
@@ -2067,21 +2593,83 @@ export default function AdminDashboardPage() {
                               </div>
                             </td>
                             <td className="p-4 max-w-xs">{rev.comment}</td>
+                            <td className="p-4">
+                              {rev.status === 'approved' || rev.isApproved ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                  ✓ অনুমোদিত
+                                </span>
+                              ) : rev.status === 'rejected' || rev.status === 'hidden' ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800 border border-red-300">
+                                  ✕ বাতিল / লুকানো
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                  ⏳ অপেক্ষমান
+                                </span>
+                              )}
+                            </td>
                             <td className="p-4 text-slate-400">
                               {rev.createdAt ? new Date(rev.createdAt).toLocaleDateString('bn-BD') : ''}
                             </td>
                             <td className="p-4 text-center">
                               {isManagerOrAdmin && (
-                                <button
-                                  onClick={async () => {
-                                    if (!confirm('রিভিউটি মুছবেন?')) return;
-                                    await fetch(`/api/reviews/my-reviews?id=${rev._id}`, { method: 'DELETE' });
-                                    fetchAdminReviews();
-                                  }}
-                                  className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
+                                <div className="flex items-center justify-center gap-1">
+                                  {rev.status !== 'approved' && !rev.isApproved ? (
+                                    <button
+                                      onClick={async () => {
+                                        try {
+                                          const res = await fetch('/api/reviews', {
+                                            method: 'PATCH',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({ id: rev._id, status: 'approved' }),
+                                          });
+                                          if (res.ok) {
+                                            fetchAdminReviews();
+                                          }
+                                        } catch (e) {
+                                          console.error(e);
+                                        }
+                                      }}
+                                      title="অনুমোদন করুন"
+                                      className="px-2 py-1 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors flex items-center gap-1 shadow-2xs"
+                                    >
+                                      ✓ অনুমোদন
+                                    </button>
+                                  ) : (
+                                    <button
+                                      onClick={async () => {
+                                        try {
+                                          const res = await fetch('/api/reviews', {
+                                            method: 'PATCH',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({ id: rev._id, status: 'rejected' }),
+                                          });
+                                          if (res.ok) {
+                                            fetchAdminReviews();
+                                          }
+                                        } catch (e) {
+                                          console.error(e);
+                                        }
+                                      }}
+                                      title="বাতিল / লুকান"
+                                      className="px-2 py-1 text-[11px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-lg transition-colors"
+                                    >
+                                      লুকান
+                                    </button>
+                                  )}
+
+                                  <button
+                                    onClick={async () => {
+                                      if (!confirm('রিভিউটি স্থায়ীভাবে মুছে ফেলতে চান? এটি আর ফিরিয়ে আনা যাবে না।')) return;
+                                      await fetch(`/api/reviews?id=${rev._id}`, { method: 'DELETE' });
+                                      fetchAdminReviews();
+                                    }}
+                                    title="মুছুন"
+                                    className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
                               )}
                             </td>
                           </tr>
@@ -2122,6 +2710,21 @@ export default function AdminDashboardPage() {
           <AdminSettingsView showNotification={showNotification} />
         )}
 
+        {/* ===================== TAB 12: BANNERS & HOMEPAGE ===================== */}
+        {activeTab === 'banners' && isManagerOrAdmin && (
+          <AdminBannersView />
+        )}
+
+        {/* ===================== TAB 13: PAGES & POLICIES ===================== */}
+        {activeTab === 'pages' && isManagerOrAdmin && (
+          <AdminPagesView showNotification={showNotification} />
+        )}
+
+        {/* ===================== TAB 14: MEDIA LIBRARY ===================== */}
+        {activeTab === 'media' && isManagerOrAdmin && (
+          <AdminMediaView showNotification={showNotification} />
+        )}
+
         {/* ===================== PRODUCT CREATE / EDIT MODAL ===================== */}
         {productModalOpen && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
@@ -2155,9 +2758,8 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setProductModalTab('basic')}
-                  className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
-                    productModalTab === 'basic' ? 'bg-[#016831] text-white shadow-xs' : 'text-[#016831] hover:bg-white/60'
-                  }`}
+                  className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${productModalTab === 'basic' ? 'bg-[#016831] text-white shadow-xs' : 'text-[#016831] hover:bg-white/60'
+                    }`}
                 >
                   <Package className="w-4 h-4 text-[#F59E0B]" />
                   <span>১. মৌলিক তথ্য ও দাম</span>
@@ -2166,9 +2768,8 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setProductModalTab('details')}
-                  className={`flex-1 min-w-[150px] py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
-                    productModalTab === 'details' ? 'bg-[#016831] text-white shadow-xs' : 'text-[#016831] hover:bg-white/60'
-                  }`}
+                  className={`flex-1 min-w-[150px] py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${productModalTab === 'details' ? 'bg-[#016831] text-white shadow-xs' : 'text-[#016831] hover:bg-white/60'
+                    }`}
                 >
                   <FileText className="w-4 h-4 text-[#F59E0B]" />
                   <span>২. পূর্ণাঙ্গ বিবরণ ও স্পেক্স</span>
@@ -2177,9 +2778,8 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setProductModalTab('benefits')}
-                  className={`flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
-                    productModalTab === 'benefits' ? 'bg-[#016831] text-white shadow-xs' : 'text-[#016831] hover:bg-white/60'
-                  }`}
+                  className={`flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${productModalTab === 'benefits' ? 'bg-[#016831] text-white shadow-xs' : 'text-[#016831] hover:bg-white/60'
+                    }`}
                 >
                   <Sparkles className="w-4 h-4 text-[#F59E0B]" />
                   <span>৩. উপকারিতা ও পুষ্টি</span>
@@ -2320,11 +2920,10 @@ export default function AdminDashboardPage() {
                                   key={ic}
                                   type="button"
                                   onClick={() => setInlineCatData((prev) => ({ ...prev, icon: ic }))}
-                                  className={`w-7 h-7 rounded-lg text-sm flex items-center justify-center transition-all ${
-                                    inlineCatData.icon === ic
+                                  className={`w-7 h-7 rounded-lg text-sm flex items-center justify-center transition-all ${inlineCatData.icon === ic
                                       ? 'bg-[#016831] text-white ring-2 ring-[#016831] scale-110 shadow-xs'
                                       : 'bg-white border border-stone-200 hover:bg-emerald-50'
-                                  }`}
+                                    }`}
                                 >
                                   {ic}
                                 </button>
@@ -2462,6 +3061,146 @@ export default function AdminDashboardPage() {
                           }
                           placeholder="20"
                           className="w-full px-3 py-2 rounded-xl border border-[#E8E2D5] bg-white outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {/* SKU, Cost Price, Weight, and Status Grid */}
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block font-bold text-[#016831]">
+                            এসকেইউ (SKU)
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const prefix = (productFormData.category || 'SKG').slice(0, 3).toUpperCase();
+                              const rand = Math.floor(100 + Math.random() * 900);
+                              setProductFormData({
+                                ...productFormData,
+                                sku: `SKG-${prefix}-${rand}`,
+                              });
+                            }}
+                            className="text-[10px] text-amber-700 hover:underline font-bold"
+                          >
+                            অটো-কোড
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          value={productFormData.sku || ''}
+                          onChange={(e) =>
+                            setProductFormData({ ...productFormData, sku: e.target.value })
+                          }
+                          placeholder="যেমন: SKG-HON-001"
+                          className="w-full px-3 py-2 rounded-xl border border-[#E8E2D5] bg-white outline-none font-mono text-xs"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-[#016831] mb-1">
+                          ক্রয়মূল্য (Cost ৳)
+                        </label>
+                        <input
+                          type="number"
+                          value={productFormData.costPrice || ''}
+                          onChange={(e) =>
+                            setProductFormData({ ...productFormData, costPrice: e.target.value })
+                          }
+                          placeholder="লাভের হিসাবের জন্য"
+                          className="w-full px-3 py-2 rounded-xl border border-[#E8E2D5] bg-white outline-none text-xs"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-[#016831] mb-1">
+                          ওজন / ভলিউম (Weight)
+                        </label>
+                        <input
+                          type="text"
+                          value={productFormData.weight || ''}
+                          onChange={(e) =>
+                            setProductFormData({ ...productFormData, weight: e.target.value })
+                          }
+                          placeholder="যেমন: ১ কেজি / ৫০০ গ্রাম"
+                          className="w-full px-3 py-2 rounded-xl border border-[#E8E2D5] bg-white outline-none text-xs"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-[#016831] mb-1">
+                          প্রোডাক্ট স্ট্যাটাস
+                        </label>
+                        <select
+                          value={productFormData.status || 'active'}
+                          onChange={(e) =>
+                            setProductFormData({ ...productFormData, status: e.target.value })
+                          }
+                          className="w-full px-3 py-2 rounded-xl border border-[#E8E2D5] bg-white outline-none text-xs font-bold"
+                        >
+                          <option value="active">সক্রিয় (Active)</option>
+                          <option value="draft">ড্রাফট (Draft)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* SEO & Meta Fields for Product */}
+                    <div className="p-3.5 bg-emerald-50/40 rounded-2xl border border-emerald-200/60 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[#016831] text-xs flex items-center gap-1.5">
+                          <Search className="w-3.5 h-3.5 text-amber-600" />
+                          <span>সার্চ ইঞ্জিন ও এসইও তথ্য (Product SEO & Social Meta)</span>
+                        </span>
+                        <span className="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-mono">
+                          Google Search
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-bold text-stone-700 mb-1">
+                            এসইও টাইটেল (SEO Title)
+                          </label>
+                          <input
+                            type="text"
+                            value={productFormData.seoTitle || ''}
+                            onChange={(e) =>
+                              setProductFormData({ ...productFormData, seoTitle: e.target.value })
+                            }
+                            placeholder={productFormData.name ? `${productFormData.name} | দাম ৳${productFormData.price || ''}` : 'গুগল সার্চ টাইটেল'}
+                            className="w-full px-3 py-1.5 rounded-xl border border-emerald-200 bg-white text-xs text-stone-900 outline-none focus:border-[#016831]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-stone-700 mb-1">
+                            ছবির অল্ট টেক্সট (Image Alt Text)
+                          </label>
+                          <input
+                            type="text"
+                            value={productFormData.imageAlt || ''}
+                            onChange={(e) =>
+                              setProductFormData({ ...productFormData, imageAlt: e.target.value })
+                            }
+                            placeholder={productFormData.name || 'ছবি বর্ণনা'}
+                            className="w-full px-3 py-1.5 rounded-xl border border-emerald-200 bg-white text-xs text-stone-900 outline-none focus:border-[#016831]"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-stone-700 mb-1">
+                          এসইও মেটা বিবরণ (Meta Description)
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={productFormData.seoDescription || ''}
+                          onChange={(e) =>
+                            setProductFormData({ ...productFormData, seoDescription: e.target.value })
+                          }
+                          placeholder="গুগল সার্চ ও ফেসবুকে শেয়ারের সময় প্রদর্শিত সংক্ষিপ্ত আকর্ষণীয় বিবরণ..."
+                          className="w-full px-3 py-1.5 rounded-xl border border-emerald-200 bg-white text-xs text-stone-900 outline-none focus:border-[#016831] resize-none"
                         />
                       </div>
                     </div>
@@ -2648,7 +3387,7 @@ export default function AdminDashboardPage() {
                             className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-[#FCFAF7] outline-none focus:border-[#016831]"
                           />
                           <div className="flex flex-wrap gap-1 mt-1.5">
-                            {['১০০% প্রাকৃতিক ও খাঁটি', 'ল্যাব টেস্ট সার্টিফাইড', 'শূন্য ভেজাল গ্যারান্টি', 'অর্গানিক ও প্রিজারভেটিভমুক্ত'].map((txt) => (
+                            {['১০০% প্রাকৃতিক ও খাঁটি', 'বিএসটিআই মানসম্মত', 'শূন্য ভেজাল গ্যারান্টি', 'অর্গানিক ও প্রিজারভেটিভমুক্ত'].map((txt) => (
                               <button
                                 key={txt}
                                 type="button"
@@ -2660,6 +3399,26 @@ export default function AdminDashboardPage() {
                             ))}
                           </div>
                         </div>
+                      </div>
+
+                      {/* Lab Test Certificate File / URL */}
+                      <div className="pt-2 border-t border-slate-100">
+                        <label className="block font-bold text-slate-700 mb-1 flex items-center justify-between">
+                          <span>🔬 ল্যাব টেস্ট সার্টিফিকেট লিংক / ফাইল (Lab Certificate)</span>
+                          <span className="text-[10px] text-stone-500 font-normal">ঐচ্ছিক</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={productFormData.labCertificate || ''}
+                          onChange={(e) =>
+                            setProductFormData({ ...productFormData, labCertificate: e.target.value })
+                          }
+                          placeholder="যেমন: /uploads/lab-test-honey.pdf বা ছবির লিংক"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-[#FCFAF7] outline-none focus:border-[#016831] text-xs"
+                        />
+                        <p className="text-[10px] text-stone-500 mt-1">
+                          💡 সার্টিফিকেট ফাইল বা লিংক থাকলে ওয়েবসাইটে 'ল্যাব টেস্ট সার্টিফাইড' ব্যাজ প্রদর্শিত হবে এবং গ্রাহক সার্টিফিকেটটি দেখতে পাবেন। খালি রাখলে ব্যাজটি প্রদর্শিত হবে না।
+                        </p>
                       </div>
 
                       {/* Payment Terms & Delivery Timeline */}
@@ -3167,11 +3926,10 @@ export default function AdminDashboardPage() {
                           <span className="font-bold text-xs text-slate-900">পেমেন্ট বিবরণ</span>
                         </div>
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                            selectedOrderDetails.paymentStatus === 'paid'
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${selectedOrderDetails.paymentStatus === 'paid'
                               ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
                               : 'bg-amber-100 text-amber-800 border-amber-300'
-                          }`}
+                            }`}
                         >
                           {selectedOrderDetails.paymentStatus === 'paid' ? '✓ PAID' : '⏳ UNPAID'}
                         </span>
@@ -3200,35 +3958,35 @@ export default function AdminDashboardPage() {
                       {(selectedOrderDetails.paymentMethod === 'bkash' ||
                         selectedOrderDetails.paymentMethod === 'nagad' ||
                         selectedOrderDetails.paymentDetails?.transactionId) && (
-                        <div className="mt-2 p-2.5 bg-white rounded-xl border border-amber-200 space-y-1.5 text-xs shadow-2xs">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-slate-500 text-[11px]">TrxID:</span>
-                            <span className="font-mono font-black text-amber-950 bg-amber-50 px-2 py-0.5 rounded border border-amber-300 text-xs">
-                              {selectedOrderDetails.paymentDetails?.transactionId || 'দেয়া হয়নি'}
-                            </span>
-                            {selectedOrderDetails.paymentDetails?.transactionId && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                                    navigator.clipboard.writeText(selectedOrderDetails.paymentDetails.transactionId);
-                                    setCopiedTrx(true);
-                                    setTimeout(() => setCopiedTrx(false), 2000);
-                                  }
-                                }}
-                                className="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[10px] cursor-pointer"
-                              >
-                                {copiedTrx ? 'কপি হয়েছে' : 'কপি'}
-                              </button>
+                          <div className="mt-2 p-2.5 bg-white rounded-xl border border-amber-200 space-y-1.5 text-xs shadow-2xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-slate-500 text-[11px]">TrxID:</span>
+                              <span className="font-mono font-black text-amber-950 bg-amber-50 px-2 py-0.5 rounded border border-amber-300 text-xs">
+                                {selectedOrderDetails.paymentDetails?.transactionId || 'দেয়া হয়নি'}
+                              </span>
+                              {selectedOrderDetails.paymentDetails?.transactionId && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                                      navigator.clipboard.writeText(selectedOrderDetails.paymentDetails.transactionId);
+                                      setCopiedTrx(true);
+                                      setTimeout(() => setCopiedTrx(false), 2000);
+                                    }
+                                  }}
+                                  className="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[10px] cursor-pointer"
+                                >
+                                  {copiedTrx ? 'কপি হয়েছে' : 'কপি'}
+                                </button>
+                              )}
+                            </div>
+                            {selectedOrderDetails.paymentDetails?.senderNumber && (
+                              <div className="text-[11px] text-slate-600">
+                                প্রেরক: <strong className="font-mono">{selectedOrderDetails.paymentDetails.senderNumber}</strong>
+                              </div>
                             )}
                           </div>
-                          {selectedOrderDetails.paymentDetails?.senderNumber && (
-                            <div className="text-[11px] text-slate-600">
-                              প্রেরক: <strong className="font-mono">{selectedOrderDetails.paymentDetails.senderNumber}</strong>
-                            </div>
-                          )}
-                        </div>
-                      )}
+                        )}
                     </div>
 
                     {/* Ordered Items */}
@@ -3290,13 +4048,77 @@ export default function AdminDashboardPage() {
 
                   <button
                     type="button"
-                    onClick={() => handleDeleteOrder(selectedOrderDetails._id, selectedOrderDetails.orderNumber)}
+                    onClick={() =>
+                      handleDeleteOrder(
+                        selectedOrderDetails._id || selectedOrderDetails.orderNumber,
+                        selectedOrderDetails.orderNumber,
+                        selectedOrderDetails.orderStatus
+                      )
+                    }
                     className="p-2.5 text-red-600 hover:bg-red-50 hover:text-red-700 border border-red-200 rounded-xl transition-colors cursor-pointer"
                     title="অর্ডার মুছে ফেলুন"
+                    aria-label={`Delete order ${selectedOrderDetails.orderNumber}`}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ===================== ORDER DELETE CONFIRMATION MODAL ===================== */}
+        {deleteOrderTarget && (
+          <div
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fadeIn"
+            onClick={() => {
+              if (!deletingOrder) setDeleteOrderTarget(null);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="delete-order-modal-title"
+              className="bg-white rounded-3xl max-w-md w-full p-6 border border-red-200 shadow-2xl space-y-4 animate-scaleUp"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <h3 id="delete-order-modal-title" className="text-base font-black text-slate-900">
+                    অর্ডার #{deleteOrderTarget.orderNumber} ডিলিট করবেন?
+                  </h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    আপনি কি নিশ্চিত? এটি আর ফিরিয়ে আনা যাবে না। (Are you sure? This cannot be undone.)
+                  </p>
+                  {deleteOrderTarget.orderStatus && deleteOrderTarget.orderStatus !== 'cancelled' && (
+                    <p className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-2.5 py-1.5 mt-2">
+                      নোট: অর্ডারটি সক্রিয় থাকায় পণ্যের স্টক স্বয়ংক্রিয়ভাবে ইনভেন্টরিতে ফেরত যাবে।
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-stone-100">
+                <button
+                  type="button"
+                  disabled={deletingOrder}
+                  onClick={() => setDeleteOrderTarget(null)}
+                  className="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-700 font-bold text-xs cursor-pointer disabled:opacity-50"
+                >
+                  বাতিল (Cancel)
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingOrder}
+                  onClick={confirmDeleteOrder}
+                  className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-md cursor-pointer disabled:opacity-60"
+                >
+                  {deletingOrder ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                  <span>{deletingOrder ? 'ডিলিট হচ্ছে...' : 'হ্যাঁ, ডিলিট করুন'}</span>
+                </button>
               </div>
             </div>
           </div>
@@ -3333,6 +4155,109 @@ export default function AdminDashboardPage() {
             fetchCategories();
           }}
         />
+
+        {/* ===================== PASSWORD CHANGE / FORCE STRONG PASSWORD MODAL ===================== */}
+        {(passwordModalOpen || user?.mustChangePassword) && (
+          <div
+            className="fixed inset-0 z-[75] flex items-center justify-center bg-black/65 backdrop-blur-xs p-4 animate-fadeIn"
+            onClick={() => {
+              if (!user?.mustChangePassword && !changingPassword) setPasswordModalOpen(false);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              className="bg-white rounded-3xl max-w-md w-full p-6 border border-[#E8E2D5] shadow-2xl space-y-4 animate-scaleUp"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-2xl bg-[#016831]/10 text-[#016831] flex items-center justify-center shrink-0">
+                    <KeyRound className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-[#016831]">
+                      {user?.mustChangePassword ? 'শক্তিশালী পাসওয়ার্ড সেট করুন (আবশ্যক)' : 'পাসওয়ার্ড পরিবর্তন করুন'}
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      কমপক্ষে ১০ অক্ষর (বড়/ছোট অক্ষর, সংখ্যা ও বিশেষ চিহ্নসহ)
+                    </p>
+                  </div>
+                </div>
+                {!user?.mustChangePassword && (
+                  <button
+                    type="button"
+                    onClick={() => setPasswordModalOpen(false)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-stone-100 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              {passwordError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                  {passwordError}
+                </div>
+              )}
+
+              <form onSubmit={handleChangePassword} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">বর্তমান পাসওয়ার্ড</label>
+                  <input
+                    type="password"
+                    required
+                    value={passwordForm.currentPassword}
+                    onChange={(e) => setPasswordForm((p) => ({ ...p, currentPassword: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E8E2D5] focus:border-[#016831] outline-none text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">নতুন শক্তিশালী পাসওয়ার্ড</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={10}
+                    value={passwordForm.newPassword}
+                    onChange={(e) => setPasswordForm((p) => ({ ...p, newPassword: e.target.value }))}
+                    placeholder="যেমন: Skg#Ghor@2026!"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E8E2D5] focus:border-[#016831] outline-none text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">নতুন পাসওয়ার্ড নিশ্চিত করুন</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={10}
+                    value={passwordForm.confirmPassword}
+                    onChange={(e) => setPasswordForm((p) => ({ ...p, confirmPassword: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E8E2D5] focus:border-[#016831] outline-none text-xs"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  {!user?.mustChangePassword && (
+                    <button
+                      type="button"
+                      onClick={() => setPasswordModalOpen(false)}
+                      className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-700 text-xs font-bold cursor-pointer"
+                    >
+                      বাতিল
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={changingPassword}
+                    className="px-5 py-2 rounded-xl bg-[#016831] hover:bg-[#014D24] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    {changingPassword ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+                    <span>পাসওয়ার্ড আপডেট করুন</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
 
         {/* Floating Quick Action Button for AI Co-Pilot */}
         <div className="fixed bottom-6 right-6 z-40">

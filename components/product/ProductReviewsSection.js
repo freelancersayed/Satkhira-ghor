@@ -11,7 +11,7 @@ export default function ProductReviewsSection({ product }) {
   const [reviews, setReviews] = useState([]);
   const [stats, setStats] = useState({
     totalReviews: 0,
-    averageRating: 5.0,
+    averageRating: 0,
     distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
   });
   const [loading, setLoading] = useState(true);
@@ -91,14 +91,14 @@ export default function ProductReviewsSection({ product }) {
         {/* Big Average Score */}
         <div className="md:col-span-4 flex flex-col items-center justify-center text-center p-4 border-b md:border-b-0 md:border-r border-[#E8E2D5]">
           <span className="text-5xl font-black text-[#016831]">
-            {stats.averageRating ? Number(stats.averageRating).toFixed(1) : '৫.০'}
+            {stats.totalReviews > 0 ? Number(stats.averageRating || 0).toFixed(1) : '০.০'}
           </span>
           <div className="flex items-center gap-1 text-[#F59E0B] my-2">
             {[1, 2, 3, 4, 5].map((star) => (
               <Star
                 key={star}
                 className={`w-5 h-5 ${
-                  star <= Math.round(stats.averageRating || 5)
+                  stats.totalReviews > 0 && star <= Math.round(stats.averageRating || 0)
                     ? 'fill-[#F59E0B] text-[#F59E0B]'
                     : 'text-gray-300'
                 }`}
@@ -108,7 +108,7 @@ export default function ProductReviewsSection({ product }) {
           <p className="text-xs font-bold text-slate-600">
             {stats.totalReviews > 0
               ? `${stats.totalReviews} জন ক্রেতার রেটিং এর ভিত্তিতে`
-              : '১০০% খাঁটি ও সন্তুষ্ট গ্রাহক'}
+              : 'এখনো কোনো রিভিউ নেই (০ রিভিউ)'}
           </p>
         </div>
 

@@ -276,13 +276,14 @@ export default function CouponsAndCartView() {
                     <th className="p-3">ন্যূনতম অর্ডার</th>
                     <th className="p-3">ব্যবহার</th>
                     <th className="p-3">মেয়াদ</th>
+                    <th className="p-3">স্ট্যাটাস</th>
                     <th className="p-3 text-right">অ্যাকশন</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E8E2D5]">
                   {coupons.length === 0 ? (
                     <tr>
-                      <td colSpan="6" className="p-6 text-center text-slate-400">
+                      <td colSpan="7" className="p-6 text-center text-slate-400">
                         কোনো কুপন তৈরি করা হয়নি
                       </td>
                     </tr>
@@ -305,6 +306,17 @@ export default function CouponsAndCartView() {
                         </td>
                         <td className="p-3 text-slate-400">
                           {c.expiryDate ? new Date(c.expiryDate).toLocaleDateString('bn-BD') : 'আজীবন'}
+                        </td>
+                        <td className="p-3">
+                          {(!c.isActive || (c.expiryDate && new Date(c.expiryDate) < new Date())) ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700">
+                              নিষ্ক্রিয় / মেয়াদোত্তীর্ণ
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-[#016831]">
+                              সক্রিয়
+                            </span>
+                          )}
                         </td>
                         <td className="p-3 text-right">
                           <button

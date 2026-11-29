@@ -34,4 +34,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# Scratch and temporary test scripts
+/scratch/
+
 .vercel

@@ -168,9 +168,17 @@ export default function AdminFlashSaleView({ allProducts = [] }) {
             <h2 className="text-xl font-black text-[#016831] flex items-center gap-2">
               <span>ফ্ল্যাশ সেল ও ধামাকা অফার নিয়ন্ত্রণ</span>
               <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
-                enabled ? 'bg-emerald-100 text-[#016831]' : 'bg-stone-200 text-stone-600'
+                !enabled
+                  ? 'bg-stone-200 text-stone-600'
+                  : endTime && new Date(endTime) <= new Date()
+                    ? 'bg-red-100 text-red-700'
+                    : 'bg-emerald-100 text-[#016831]'
               }`}>
-                {enabled ? 'সক্রিয় (Active)' : 'বন্ধ (Disabled)'}
+                {!enabled
+                  ? 'বন্ধ (Disabled)'
+                  : endTime && new Date(endTime) <= new Date()
+                    ? 'মেয়াদোত্তীর্ণ (Expired / Inactive)'
+                    : 'সক্রিয় (Active)'}
               </span>
             </h2>
             <p className="text-xs text-[#4A5B52] mt-0.5">

@@ -29,6 +29,40 @@ const nextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: '/policies/return-refund',
+        destination: '/refund-policy',
+        permanent: true,
+      },
+      {
+        source: '/policies/terms',
+        destination: '/terms',
+        permanent: true,
+      },
+      {
+        source: '/policies/privacy',
+        destination: '/privacy',
+        permanent: true,
+      },
+      {
+        source: '/tracking',
+        destination: '/track-order',
+        permanent: true,
+      },
+      {
+        source: '/products/sundarbans-pure-khalsi-honey',
+        destination: '/products/sundarban-raw-honey',
+        permanent: true,
+      },
+      {
+        source: '/products/sundarban-raw-huny',
+        destination: '/products/sundarban-raw-honey',
+        permanent: true,
+      },
+    ];
+  },
   async rewrites() {
     return [
       {

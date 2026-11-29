@@ -151,6 +151,13 @@ export async function POST(request) {
       deliveryTimeline,
       hasVariations,
       variations,
+      sku,
+      costPrice,
+      weight,
+      status,
+      seoTitle,
+      seoDescription,
+      imageAlt,
     } = body;
 
     if (!name || !price || !category || !image) {
@@ -205,6 +212,13 @@ export async function POST(request) {
       deliveryTimeline: deliveryTimeline || 'ঢাকা সিটির ভেতর ২৪-৪৮ ঘণ্টা, সারাদেশে ২-৩ কার্যদিবস',
       hasVariations: !!hasVariations,
       variations: Array.isArray(variations) ? variations : [],
+      sku: sku || '',
+      costPrice: costPrice !== undefined && costPrice !== null && costPrice !== '' ? Number(costPrice) : null,
+      weight: weight || '',
+      status: status === 'draft' ? 'draft' : 'active',
+      seoTitle: seoTitle || '',
+      seoDescription: seoDescription || '',
+      imageAlt: imageAlt || '',
     });
 
     invalidateCache('products');

@@ -3,13 +3,19 @@
 import { useState, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { Sparkles, X, ArrowRight, MessageCircle } from 'lucide-react';
+import { useSiteContentStore } from '@/store/siteContentStore';
 import CustomerAIChatWindow from './CustomerAIChatWindow';
 import AgentAvatar from './AgentAvatar';
 
 export default function CustomerAIAssistantWidget() {
   const pathname = usePathname();
+  const { content } = useSiteContentStore();
+  const chatSettings = content?.settings || {};
+  const isChatEnabled = chatSettings.chatEnabled !== false;
+  const chatPosition = chatSettings.chatPosition || 'bottom-right';
+
   const [mounted, setMounted] = useState(false);
-  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(Boolean(chatSettings.chatDefaultOpen));
   const [showSpeechBubble, setShowSpeechBubble] = useState(false);
   const [speechBubbleText, setSpeechBubbleText] = useState('');
   const [speechBubbleTitle, setSpeechBubbleTitle] = useState('');
@@ -181,11 +187,13 @@ export default function CustomerAIAssistantWidget() {
     setIsChatOpen(true);
   };
 
-  // NEVER render on admin pages or before mount
-  if (!mounted) return null;
+  // NEVER render on admin pages, if disabled in settings, or before mount
+  if (!mounted || !isChatEnabled) return null;
   if (pathname && pathname.startsWith('/admin')) {
     return null;
   }
+
+  const isLeft = chatPosition === 'bottom-left';
 
   return (
     <>
@@ -193,23 +201,28 @@ export default function CustomerAIAssistantWidget() {
         ═══════════════════════════════════════════════════════════════════════
         Floating Trigger Badge & Contextual Speech Bubble
         Position:
-        - Mobile: bottom-[68px] right-3 (Cleanly sits right above MobileBottomNav, hugging corner)
-        - Desktop: bottom-6 right-6
+        - Mobile: bottom-[74px] (Sits safely above MobileBottomNav & Sticky CTA)
+        - Desktop: bottom-6
+        - Aligned cleanly on configured side (default bottom-right)
         ═══════════════════════════════════════════════════════════════════════
       */}
-      <div className="fixed bottom-[68px] sm:bottom-6 right-3 sm:right-6 z-40 flex flex-col items-end pointer-events-none select-none">
+      <div
+        className={`fixed bottom-[74px] sm:bottom-6 ${
+          isLeft ? 'left-3 sm:left-6 items-start' : 'right-3 sm:right-6 items-end'
+        } z-40 flex flex-col pointer-events-none select-none`}
+      >
         {/* Floating Contextual / First-Time Speech Bubble with Smooth Fade/Slide */}
         {showSpeechBubble && !isChatOpen && (
           <div
             onMouseEnter={handleBubbleMouseEnter}
             onMouseLeave={handleBubbleMouseLeave}
-            className="pointer-events-auto mb-2 max-w-[280px] sm:max-w-[310px] w-auto bg-white/95 backdrop-blur-md p-3 sm:p-3.5 rounded-2xl sm:rounded-3xl shadow-xl sm:shadow-2xl border border-emerald-500/30 text-xs text-slate-800 transition-all duration-300 ease-out transform animate-slideUp relative"
+            className={`pointer-events-auto mb-2 max-w-[240px] xs:max-w-[260px] sm:max-w-[310px] w-auto bg-white/95 backdrop-blur-md p-3 sm:p-3.5 rounded-2xl sm:rounded-3xl shadow-xl sm:shadow-2xl border border-emerald-500/30 text-xs text-slate-800 transition-all duration-300 ease-out transform animate-slideUp relative`}
           >
             {/* Close Bubble Button */}
             <button
               type="button"
               onClick={handleDismissBubble}
-              className="absolute -top-2 -right-2 sm:-left-2 sm:right-auto w-6 h-6 rounded-full bg-white hover:bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer shadow-md border border-slate-200 z-10"
+              className={`absolute -top-2 ${isLeft ? '-right-2' : '-left-2'} w-6 h-6 rounded-full bg-white hover:bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer shadow-md border border-slate-200 z-10`}
               title="পপআপ বন্ধ করুন"
               aria-label="পপআপ বন্ধ করুন"
             >
@@ -255,16 +268,17 @@ export default function CustomerAIAssistantWidget() {
             </button>
 
             {/* Bubble Tail pointing down to agent avatar */}
-            <div className="absolute -bottom-1.5 right-6 w-3 h-3 bg-white/95 border-r border-b border-emerald-500/30 transform rotate-45" />
+            <div
+              className={`absolute -bottom-1.5 ${
+                isLeft ? 'left-6' : 'right-6'
+              } w-3 h-3 bg-white/95 border-r border-b border-emerald-500/30 transform rotate-45`}
+            />
           </div>
         )}
 
         {/* 
           ═════════════════════════════════════════════════════════════════════
-          AI AGENT CAPSULE TRIGGER (স্পষ্ট এজেন্ট আকৃতি ও ফ্রেন্ডলি মাইক্রো-টেক্সট)
-          - Headset Agent Avatar + Glowing Online Indicator
-          - Mobile: "কোন হেল্প লাগলে বলো 👋" (কমপ্যাক্ট, মাত্র ৪২px হাইট, নো অবস্ট্রাকশন)
-          - Desktop: "কীভাবে সহযোগিতা করতে পারি? 🌿" (প্রিমিয়াম কনসালট্যান্ট লুক)
+          AI AGENT CAPSULE TRIGGER
           ═════════════════════════════════════════════════════════════════════
         */}
         {!isChatOpen && (
@@ -286,7 +300,7 @@ export default function CustomerAIAssistantWidget() {
               <AgentAvatar className="w-6 h-6 sm:w-6.5 sm:h-6.5" glow={true} />
             </div>
 
-            {/* ── Mobile Microcopy: "কোন হেল্প লাগলে বলো 👋" ── */}
+            {/* Mobile Microcopy */}
             <div className="flex sm:hidden flex-col items-start text-left leading-none">
               <span className="text-[11px] font-black tracking-tight text-white flex items-center gap-1">
                 <span>কোন হেল্প লাগলে বলো</span>
@@ -299,7 +313,7 @@ export default function CustomerAIAssistantWidget() {
               </span>
             </div>
 
-            {/* ── Desktop Microcopy: "কীভাবে সহযোগিতা করতে পারি? 🌿" ── */}
+            {/* Desktop Microcopy */}
             <div className="hidden sm:flex flex-col items-start text-left leading-none">
               <span className="text-xs font-black tracking-wide text-white flex items-center gap-1.5 drop-shadow-xs">
                 <span>কীভাবে সহযোগিতা করতে পারি?</span>
@@ -324,8 +338,10 @@ export default function CustomerAIAssistantWidget() {
       <CustomerAIChatWindow
         isOpen={isChatOpen}
         onClose={() => setIsChatOpen(false)}
+        onMinimise={() => setIsChatOpen(false)}
         pathname={pathname}
         initialQuery={bubbleChipQuery}
+        position={chatPosition}
       />
     </>
   );

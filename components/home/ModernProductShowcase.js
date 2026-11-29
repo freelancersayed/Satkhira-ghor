@@ -22,7 +22,16 @@ import FlashSaleEditModal from '@/components/home/FlashSaleEditModal';
 export default function ModernProductShowcase({ initialProducts = [], initialCategories = [] }) {
   const { content } = useSiteContentStore();
   const flashSale = content?.flashSale || {};
-  const isFlashSaleEnabled = flashSale.enabled !== false;
+  const isFlashSaleActive = useMemo(() => {
+    if (flashSale.enabled === false) return false;
+    if (flashSale.endTime) {
+      const endMs = new Date(flashSale.endTime).getTime();
+      if (!isNaN(endMs) && endMs <= Date.now()) {
+        return false; // Expired! Auto-deactivate
+      }
+    }
+    return Boolean(flashSale.enabled);
+  }, [flashSale.enabled, flashSale.endTime]);
 
   // Active Category Tab
   const [activeTab, setActiveTab] = useState('all');
@@ -67,66 +76,47 @@ export default function ModernProductShowcase({ initialProducts = [], initialCat
     return [];
   }, [content?.categories, liveCategories]);
 
-  // Flash Sale Countdown Timer
+  // Flash Sale Countdown Timer (counts down to real endTime)
   const [timeLeft, setTimeLeft] = useState({
-    hours: flashSale.durationHours || 12,
-    minutes: 42,
-    seconds: 15,
+    hours: 0,
+    minutes: 0,
+    seconds: 0,
   });
 
   useEffect(() => {
-    // If specific endTime is configured
-    if (flashSale.endTime) {
-      const updateFromEndTime = () => {
-        const diff = new Date(flashSale.endTime).getTime() - new Date().getTime();
-        if (diff <= 0) {
-          setTimeLeft({ hours: 0, minutes: 0, seconds: 0 });
-          return;
-        }
-        const hours = Math.floor(diff / (1000 * 60 * 60));
-        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-        const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-        setTimeLeft({ hours, minutes, seconds });
-      };
-      updateFromEndTime();
-      const interval = setInterval(updateFromEndTime, 1000);
-      return () => clearInterval(interval);
+    if (!flashSale.endTime) {
+      setTimeLeft({ hours: flashSale.durationHours || 12, minutes: 0, seconds: 0 });
+      return;
     }
 
-    // Standard timer loop
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev.seconds > 0) {
-          return { ...prev, seconds: prev.seconds - 1 };
-        } else if (prev.minutes > 0) {
-          return { ...prev, minutes: prev.minutes - 1, seconds: 59 };
-        } else if (prev.hours > 0) {
-          return { ...prev, hours: prev.hours - 1, minutes: 59, seconds: 59 };
-        }
-        return { hours: flashSale.durationHours || 12, minutes: 0, seconds: 0 };
-      });
-    }, 1000);
+    const updateFromEndTime = () => {
+      const diff = new Date(flashSale.endTime).getTime() - Date.now();
+      if (diff <= 0) {
+        setTimeLeft({ hours: 0, minutes: 0, seconds: 0 });
+        return;
+      }
+      const totalSec = Math.floor(diff / 1000);
+      const hours = Math.floor(totalSec / 3600);
+      const minutes = Math.floor((totalSec % 3600) / 60);
+      const seconds = totalSec % 60;
+      setTimeLeft({ hours, minutes, seconds });
+    };
 
-    return () => clearInterval(timer);
+    updateFromEndTime();
+    const interval = setInterval(updateFromEndTime, 1000);
+    return () => clearInterval(interval);
   }, [flashSale.endTime, flashSale.durationHours]);
 
-  // Dynamically prepare Flash Sale Products from admin selected slugs or fallbacks
+  // Dynamically prepare Flash Sale Products - real database products, single price, no fake duplicates
   const flashSaleProducts = useMemo(() => {
     if (Array.isArray(flashSale.productSlugs) && flashSale.productSlugs.length > 0) {
+      const seen = new Set();
       const selected = flashSale.productSlugs
         .map((slug) => {
+          if (seen.has(slug)) return null;
           const prod = initialProducts.find((p) => p.slug === slug);
           if (!prod) return null;
-
-          // Apply custom offer price if configured by admin
-          const custom = flashSale.customOffers?.[slug];
-          if (custom && custom.offerPrice && Number(custom.offerPrice) > 0) {
-            return {
-              ...prod,
-              originalPrice: prod.originalPrice || prod.price,
-              price: Number(custom.offerPrice),
-            };
-          }
+          seen.add(slug);
           return prod;
         })
         .filter(Boolean);
@@ -141,14 +131,11 @@ export default function ModernProductShowcase({ initialProducts = [], initialCat
       (p) => p.originalPrice && Number(p.originalPrice) > Number(p.price)
     );
     return discounted.length >= 3 ? discounted : initialProducts.slice(0, 6);
-  }, [flashSale.productSlugs, flashSale.customOffers, initialProducts]);
+  }, [flashSale.productSlugs, initialProducts]);
 
-  // Duplicate flash sale products for seamless right-to-left auto-swipe carousel (lightweight 2x)
+  // Flash sale products without duplication
   const loopedFlashProducts = useMemo(() => {
-    return [
-      ...flashSaleProducts,
-      ...flashSaleProducts,
-    ];
+    return flashSaleProducts;
   }, [flashSaleProducts]);
 
   const flashScrollRef = useRef(null);
@@ -246,7 +233,7 @@ export default function ModernProductShowcase({ initialProducts = [], initialCat
           SECTION 1: DARAZ-STYLE FLASH SALE / আজকের ধামাকা অফার (Auto-Swipe Carousel)
           (Only shown if enabled by admin and products exist)
       ========================================================================= */}
-      {isFlashSaleEnabled && flashSaleProducts.length > 0 && (
+      {isFlashSaleActive && flashSaleProducts.length > 0 && (
         <div className="bg-gradient-to-br from-[#FFFBEB] via-[#FEF3C7]/40 to-white rounded-3xl p-4 sm:p-7 border border-[#FDE68A]/80 shadow-sm relative overflow-hidden">
           {/* Decorative background glow */}
           <div className="absolute top-0 right-0 w-72 h-72 bg-amber-300/10 rounded-full blur-3xl pointer-events-none" />

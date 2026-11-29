@@ -6,6 +6,13 @@ import Image from 'next/image';
 import { ShieldCheck, Truck, Sparkles, MapPin, Phone, Mail, Award } from 'lucide-react';
 import { useSiteContentStore } from '@/store/siteContentStore';
 
+const cleanTelNumber = (num) => {
+  if (!num) return '+8801320761176';
+  const bnToEn = num.replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+  const digits = bnToEn.replace(/[^\d+]/g, '');
+  return digits.startsWith('+') ? digits : `+88${digits.replace(/^88/, '')}`;
+};
+
 export default function Footer() {
   const pathname = usePathname();
   const { content } = useSiteContentStore();
@@ -144,7 +151,7 @@ export default function Footer() {
                 {/* <Link href="/shop?cat=sweets" className="hover:text-white transition-colors">সাতক্ষীরার ক্ষীর সন্দেশ</Link> */}
               </li>
               <li>
-                <Link href="/shop?cat=pickles" className="hover:text-white transition-colors">ঘরোয়া কুল ও আমের আচার</Link>
+                <Link href="/shop?cat=spices" className="hover:text-white transition-colors">প্রাকৃতিক মশলা ও বীজ</Link>
               </li>
             </ul>
           </div>
@@ -157,15 +164,15 @@ export default function Footer() {
             <ul className="space-y-2.5 text-xs text-[#FDFBF7]/80">
               <li className="flex items-start gap-2">
                 <MapPin className="w-4 h-4 text-[#F59E0B] flex-shrink-0 mt-0.5" />
-                <span>{content?.settings?.storeAddress || 'শ্যামনগর রোড, সাতক্ষীরা সদর, খুলনা বিভাগ, বাংলাদেশ'}</span>
+                <span>{content?.settings?.storeAddress || 'শ্যামনগর রোড, সাতক্ষীরা সদর'}</span>
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-[#F59E0B] flex-shrink-0" />
                 <a
-                  href={`tel:${(content?.settings?.helpline || '০১৯০৮-৯৪৫১৪৫').replace(/[^\d+]/g, '')}`}
+                  href={`tel:${cleanTelNumber(content?.settings?.helpline || '01320-761176')}`}
                   className="hover:text-white transition-colors"
                 >
-                  {content?.settings?.helpline || '+৮৮ ০১৯০৮৯৪৫১৪৫'}
+                  {content?.settings?.helpline || '01320-761176'}
                 </a>
               </li>
               <li className="flex items-center gap-2">

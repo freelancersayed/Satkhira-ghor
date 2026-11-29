@@ -43,19 +43,55 @@ const ProductSchema = new mongoose.Schema(
     },
     rating: {
       type: Number,
-      default: 5.0,
-      min: 1,
+      default: 0,
+      min: 0,
       max: 5,
     },
     reviewCount: {
       type: Number,
       default: 0,
+      min: 0,
     },
     stock: {
       type: Number,
       required: [true, 'স্টক সংখ্যা প্রদান করুন'],
       default: 10,
       min: 0,
+    },
+    sku: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    costPrice: {
+      type: Number,
+      default: null,
+      min: [0, 'ক্রয়মূল্য ০ বা তার বেশি হতে হবে'],
+    },
+    weight: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    status: {
+      type: String,
+      enum: ['active', 'draft'],
+      default: 'active',
+    },
+    seoTitle: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    seoDescription: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    imageAlt: {
+      type: String,
+      default: '',
+      trim: true,
     },
     badge: {
       type: String,
@@ -65,6 +101,11 @@ const ProductSchema = new mongoose.Schema(
       type: String,
       enum: ['forest', 'honey', 'ochre'],
       default: 'forest',
+    },
+    labCertificate: {
+      type: String,
+      default: '',
+      trim: true,
     },
     image: {
       type: String,
@@ -189,4 +230,8 @@ const ProductSchema = new mongoose.Schema(
 ProductSchema.index({ isDeleted: 1, createdAt: -1 });
 ProductSchema.index({ isDeleted: 1, category: 1 });
 
-export default mongoose.models.Product || mongoose.model('Product', ProductSchema);
+if (mongoose.models && mongoose.models.Product) {
+  delete mongoose.models.Product;
+}
+
+export default mongoose.model('Product', ProductSchema);

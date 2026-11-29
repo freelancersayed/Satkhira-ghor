@@ -8,6 +8,37 @@ import { invalidateCache } from '@/lib/performance';
 
 export const dynamic = 'force-dynamic';
 
+async function findProductForItem(item) {
+  if (!item) return null;
+  const rawId = item.productId;
+  if (rawId && mongoose.Types.ObjectId.isValid(rawId)) {
+    const p = await Product.findById(rawId);
+    if (p) return p;
+  }
+  if (typeof rawId === 'string' && rawId.includes('-')) {
+    const candidate = rawId.split('-')[0];
+    if (candidate && mongoose.Types.ObjectId.isValid(candidate)) {
+      const p = await Product.findById(candidate);
+      if (p) return p;
+    }
+  }
+  if (item.slug) {
+    const p = await Product.findOne({ slug: item.slug });
+    if (p) return p;
+  }
+  if (rawId && typeof rawId === 'string') {
+    const candidateSlug = rawId.split('-')[0];
+    const p = await Product.findOne({ $or: [{ slug: rawId }, { slug: candidateSlug }] });
+    if (p) return p;
+  }
+  if (item.name) {
+    const cleanName = item.name.split(' (')[0].trim();
+    const p = await Product.findOne({ $or: [{ name: item.name }, { name: cleanName }] });
+    if (p) return p;
+  }
+  return null;
+}
+
 export async function GET(request, { params }) {
   try {
     const { id } = params;
@@ -46,8 +77,11 @@ export async function PATCH(request, { params }) {
 
     await connectToDatabase();
 
+    // Support lookup by Mongo ObjectId or human-readable orderNumber
+    const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { orderNumber: id };
+
     // 1. Fetch current order state before modification
-    const existingOrder = await Order.findById(id);
+    const existingOrder = await Order.findOne(query);
     if (!existingOrder) {
       return NextResponse.json({ message: 'অর্ডারটি খুঁজে পাওয়া যায়নি' }, { status: 404 });
     }
@@ -64,9 +98,9 @@ export async function PATCH(request, { params }) {
       // Case A: Moving from active status to 'cancelled' -> Restore Stock
       if (orderStatus === 'cancelled' && existingOrder.orderStatus !== 'cancelled') {
         for (const item of existingOrder.items || []) {
-          const rawId = item.productId;
-          if (rawId && mongoose.Types.ObjectId.isValid(rawId)) {
-            await Product.findByIdAndUpdate(rawId, {
+          const prod = await findProductForItem(item);
+          if (prod) {
+            await Product.findByIdAndUpdate(prod._id, {
               $inc: { stock: Math.max(1, parseInt(item.quantity) || 1) },
             });
           }
@@ -77,9 +111,9 @@ export async function PATCH(request, { params }) {
       // Case B: Reactivating an order from 'cancelled' to an active status -> Deduct Stock
       else if (existingOrder.orderStatus === 'cancelled' && orderStatus !== 'cancelled') {
         for (const item of existingOrder.items || []) {
-          const rawId = item.productId;
-          if (rawId && mongoose.Types.ObjectId.isValid(rawId)) {
-            await Product.findByIdAndUpdate(rawId, {
+          const prod = await findProductForItem(item);
+          if (prod) {
+            await Product.findByIdAndUpdate(prod._id, {
               $inc: { stock: -Math.max(1, parseInt(item.quantity) || 1) },
             });
           }
@@ -88,7 +122,7 @@ export async function PATCH(request, { params }) {
       }
     }
 
-    const updatedOrder = await Order.findByIdAndUpdate(id, updateData, { new: true });
+    const updatedOrder = await Order.findByIdAndUpdate(existingOrder._id, updateData, { new: true });
 
     invalidateCache('admin_stats');
 
@@ -118,7 +152,8 @@ export async function DELETE(request, { params }) {
     const { id } = params;
     await connectToDatabase();
 
-    const order = await Order.findById(id);
+    const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { orderNumber: id };
+    const order = await Order.findOne(query);
     if (!order) {
       return NextResponse.json({ message: 'অর্ডারটি খুঁজে পাওয়া যায়নি' }, { status: 404 });
     }
@@ -126,9 +161,9 @@ export async function DELETE(request, { params }) {
     // If order was active (not cancelled), restore product inventory before removing
     if (order.orderStatus !== 'cancelled') {
       for (const item of order.items || []) {
-        const rawId = item.productId;
-        if (rawId && mongoose.Types.ObjectId.isValid(rawId)) {
-          await Product.findByIdAndUpdate(rawId, {
+        const prod = await findProductForItem(item);
+        if (prod) {
+          await Product.findByIdAndUpdate(prod._id, {
             $inc: { stock: Math.max(1, parseInt(item.quantity) || 1) },
           });
         }
@@ -136,7 +171,7 @@ export async function DELETE(request, { params }) {
       invalidateCache('products');
     }
 
-    await Order.findByIdAndDelete(id);
+    await Order.findByIdAndDelete(order._id);
 
     invalidateCache('admin_stats');
 

@@ -19,6 +19,8 @@ import {
   Bot,
   User,
   ShieldCheck,
+  Minus,
+  GripHorizontal,
 } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import { useSiteContentStore } from '@/store/siteContentStore';
@@ -28,14 +30,82 @@ import AgentAvatar from './AgentAvatar';
 export default function CustomerAIChatWindow({
   isOpen,
   onClose,
+  onMinimise,
   pathname = '/',
   initialQuery = null,
+  position = 'bottom-right',
 }) {
   const { content } = useSiteContentStore();
   const activeConfig = useMemo(
     () => getMergedDeliveryConfig(content?.settings),
     [content?.settings]
   );
+
+  // Draggable positioning state
+  const [dragPos, setDragPos] = useState(null);
+  const isDraggingRef = useRef(false);
+  const dragStartRef = useRef({ startX: 0, startY: 0, initialX: 0, initialY: 0 });
+  const windowRef = useRef(null);
+
+  // Restore saved drag position from localStorage on mount
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const saved = localStorage.getItem('satkhiraghor_ai_chat_pos');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+            const safeX = Math.max(8, Math.min(window.innerWidth - 320, parsed.x));
+            const safeY = Math.max(8, Math.min(window.innerHeight - 250, parsed.y));
+            setDragPos({ x: safeX, y: safeY });
+          }
+        }
+      }
+    } catch (e) {}
+  }, []);
+
+  const handlePointerDown = (e) => {
+    if (e.target.closest('button') || e.target.closest('a')) return;
+    isDraggingRef.current = true;
+    const rect = windowRef.current?.getBoundingClientRect();
+    const currentX = rect ? rect.left : (dragPos ? dragPos.x : 0);
+    const currentY = rect ? rect.top : (dragPos ? dragPos.y : 0);
+    dragStartRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      initialX: currentX,
+      initialY: currentY,
+    };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const handlePointerMove = (e) => {
+    if (!isDraggingRef.current) return;
+    const deltaX = e.clientX - dragStartRef.current.startX;
+    const deltaY = e.clientY - dragStartRef.current.startY;
+    const newX = dragStartRef.current.initialX + deltaX;
+    const newY = dragStartRef.current.initialY + deltaY;
+
+    const width = windowRef.current?.offsetWidth || 360;
+    const height = windowRef.current?.offsetHeight || 480;
+    const clampedX = Math.max(8, Math.min(window.innerWidth - width - 8, newX));
+    const clampedY = Math.max(8, Math.min(window.innerHeight - height - 8, newY));
+
+    const updated = { x: clampedX, y: clampedY };
+    setDragPos(updated);
+  };
+
+  const handlePointerUp = (e) => {
+    if (isDraggingRef.current) {
+      isDraggingRef.current = false;
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+      if (dragPos) {
+        try {
+          localStorage.setItem('satkhiraghor_ai_chat_pos', JSON.stringify(dragPos));
+        } catch (err) {}
+      }
+    }
+  };
   const [messages, setMessages] = useState([
     {
       id: 'welcome-storefront-ai',
@@ -181,54 +251,83 @@ export default function CustomerAIChatWindow({
 
       {/* Main Chat Drawer / Popover Window */}
       <div
-        className={`fixed z-50 flex flex-col bg-white overflow-hidden shadow-2xl transition-all duration-300
-          /* Mobile Bottom-Sheet: w-[calc(100vw-16px)], bottom-0 */
-          bottom-0 left-2 right-2 w-[calc(100vw-16px)] max-h-[80dvh] h-[76dvh] rounded-t-3xl border-t-2 border-x-2 border-emerald-600/30 animate-slideUp
-          /* Desktop Floating Popover */
-          sm:bottom-6 sm:right-6 sm:w-[410px] sm:h-[580px] sm:max-h-[85vh] sm:rounded-3xl sm:border sm:border-emerald-600/30 sm:animate-scaleUp
+        ref={windowRef}
+        style={dragPos ? { left: `${dragPos.x}px`, top: `${dragPos.y}px`, right: 'auto', bottom: 'auto' } : undefined}
+        className={`fixed z-50 flex flex-col bg-white overflow-hidden shadow-2xl transition-all duration-200
+          /* Mobile Bottom-Sheet: max calc(100vw - 24px), max-h 70vh */
+          w-[calc(100vw-24px)] max-h-[70vh] h-[68vh] rounded-2xl border-2 border-emerald-600/30 animate-slideUp
+          /* Desktop Floating Popover: w 380px, max-h 70vh */
+          sm:w-[380px] sm:max-h-[70vh] sm:h-[530px] sm:rounded-3xl sm:border sm:border-emerald-600/30 sm:animate-scaleUp
+          ${!dragPos ? (
+            position === 'bottom-left'
+              ? 'bottom-[74px] left-3 sm:bottom-6 sm:left-6 sm:right-auto'
+              : 'bottom-[74px] right-3 sm:bottom-6 sm:right-6 sm:left-auto'
+          ) : ''}
         `}
       >
-        {/* Mobile Top Drag Indicator */}
-        <div className="w-12 h-1 bg-slate-300 rounded-full mx-auto my-1.5 sm:hidden flex-shrink-0" />
-
-        {/* ── Header ── */}
-        <div className="px-4 py-3 sm:py-3.5 bg-gradient-to-r from-[#014D24] via-[#016831] to-[#014D24] text-white flex items-center justify-between shadow-xs flex-shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="relative w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center border border-white/20 shadow-xs">
-              <AgentAvatar className="w-7 h-7" glow={true} />
+        {/* ── Draggable Header ── */}
+        <div
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          className="px-3.5 py-2.5 sm:py-3 bg-gradient-to-r from-[#014D24] via-[#016831] to-[#014D24] text-white flex items-center justify-between shadow-xs flex-shrink-0 cursor-grab active:cursor-grabbing select-none touch-none"
+          title="ড্র্যাগ করে যেকোনো জায়গায় সরান"
+        >
+          <div className="flex items-center gap-2">
+            <div className="relative w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center border border-white/20 shadow-xs">
+              <AgentAvatar className="w-6 h-6" glow={true} />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <h3 className="text-sm font-bold text-green leading-tight">
+                <h3 className="text-xs sm:text-sm font-bold text-white leading-tight">
                   সাতক্ষীরা ঘর এআই
                 </h3>
-                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-[#FAB116] text-slate-950 font-mono">
+                <span className="text-[8px] font-bold px-1.5 py-0.2 rounded-full bg-[#FAB116] text-slate-950 font-mono">
                   Smart AI
                 </span>
               </div>
-              <p className="text-[10px] text-emerald-200/90 leading-tight">
-                ডিজিটাল শপিং কনসালট্যান্ট ও লাইভ গাইড
+              <p className="text-[9.5px] text-emerald-200/90 leading-tight">
+                ডিজিটাল শপিং গাইড
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
+            {/* Drag Grip Handle */}
+            <div className="p-1.5 text-white/40 hover:text-white/80 cursor-grab" title="ড্র্যাগ করুন">
+              <GripHorizontal className="w-4 h-4" />
+            </div>
+
             {/* WhatsApp Handoff Button */}
             <a
               href={activeConfig.supportWhatsApp}
               target="_blank"
               rel="noopener noreferrer"
-              className="p-2 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white transition-all shadow-2xs"
+              className="p-1.5 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 text-white transition-all shadow-2xs"
               title="হোয়াটসঅ্যাপে সরাসরি কথা বলুন"
+              aria-label="হোয়াটসঅ্যাপে সরাসরি কথা বলুন"
             >
-              <MessageCircle className="w-4 h-4" />
+              <MessageCircle className="w-3.5 h-3.5" />
             </a>
+
+            {/* Minimise Button */}
+            <button
+              type="button"
+              onClick={onMinimise || onClose}
+              className="p-1.5 rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition-colors cursor-pointer"
+              title="মিনিমাইজ করুন (Collapse)"
+              aria-label="মিনিমাইজ করুন"
+            >
+              <Minus className="w-4 h-4" />
+            </button>
 
             {/* Close Button */}
             <button
+              type="button"
               onClick={onClose}
-              className="p-2 rounded-xl hover:bg-white/10 text-white/80 hover:text-white transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition-colors cursor-pointer"
               title="চ্যাট বন্ধ করুন"
+              aria-label="চ্যাট বন্ধ করুন"
             >
               <X className="w-4 h-4" />
             </button>

@@ -6,11 +6,14 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
-import { deliveryConfig } from '@/lib/deliveryConfig';
+import { useSiteContentStore } from '@/store/siteContentStore';
+import { getMergedDeliveryConfig, calculateOrderTotals } from '@/lib/deliveryConfig';
 
 export default function CartDrawer() {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
+  const { content } = useSiteContentStore();
+  const deliverySettings = getMergedDeliveryConfig(content?.settings);
   const {
     isOpen,
     closeCart,
@@ -23,6 +26,18 @@ export default function CartDrawer() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Lock body scroll while cart drawer is open to prevent touch events scrolling background
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isOpen]);
 
   // Close on ESC key
   useEffect(() => {
@@ -38,12 +53,19 @@ export default function CartDrawer() {
   if (!mounted || pathname?.startsWith('/admin')) return null;
 
   const totalPrice = getTotalPrice();
-  const freeShippingThreshold = deliveryConfig.freeDeliveryThreshold;
+  const totals = calculateOrderTotals({
+    subtotal: totalPrice,
+    district: 'সাতক্ষীরা',
+    city: 'সাতক্ষীরা',
+    discount: 0,
+    settings: content?.settings,
+  });
+
   const progressToFreeShipping = Math.min(
     100,
-    (totalPrice / freeShippingThreshold) * 100
+    (totalPrice / totals.freeDeliveryThreshold) * 100
   );
-  const remainingForFreeShipping = Math.max(0, freeShippingThreshold - totalPrice);
+  const remainingForFreeShipping = totals.remainingForFree;
 
   return (
     <>
@@ -51,14 +73,15 @@ export default function CartDrawer() {
       {isOpen && (
         <div
           onClick={closeCart}
-          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 transition-opacity duration-300"
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-[99] transition-opacity duration-300"
           aria-hidden="true"
         />
       )}
 
       {/* Slide-over Panel */}
       <div
-        className={`fixed inset-y-0 right-0 max-w-full w-full sm:w-[420px] bg-[#FDFBF7] z-50 shadow-2xl flex flex-col transform transition-transform duration-300 ease-in-out ${
+        onClick={(e) => e.stopPropagation()}
+        className={`fixed inset-y-0 right-0 max-w-full w-full sm:w-[420px] bg-[#FDFBF7] z-[100] shadow-2xl flex flex-col transform transition-transform duration-300 ease-in-out ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -78,7 +101,7 @@ export default function CartDrawer() {
           <button
             onClick={closeCart}
             id="close-cart-btn"
-            className="p-2 text-[#4B5563] hover:text-[#016831] hover:bg-[#E8E2D5] rounded-xl transition-colors"
+            className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center text-[#4B5563] hover:text-[#016831] hover:bg-[#E8E2D5] rounded-xl transition-colors cursor-pointer"
             aria-label="Close cart"
           >
             <X className="w-5 h-5" />
@@ -149,23 +172,23 @@ export default function CartDrawer() {
                   </Link>
                   <p className="text-[11px] text-[#4B5563] mt-0.5">{item.unit}</p>
                   <div className="flex items-center justify-between mt-2">
-                    <div className="flex items-center border border-[#E8E2D5] bg-white rounded-lg overflow-hidden">
+                    <div className="flex items-center border border-[#E8E2D5] bg-white rounded-xl overflow-hidden shadow-2xs">
                       <button
                         onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                        className="p-1 hover:bg-[#F7F5F0] text-[#4B5563] transition-colors"
+                        className="w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center hover:bg-[#F7F5F0] active:bg-stone-200 text-[#4B5563] transition-colors cursor-pointer"
                         aria-label="Decrease quantity"
                       >
-                        <Minus className="w-3.5 h-3.5" />
+                        <Minus className="w-4 h-4" />
                       </button>
-                      <span className="px-2.5 text-xs font-bold text-[#016831]">
+                      <span className="px-3 text-xs font-bold text-[#016831] select-none">
                         {item.quantity}
                       </span>
                       <button
                         onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                        className="p-1 hover:bg-[#F7F5F0] text-[#4B5563] transition-colors"
+                        className="w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center hover:bg-[#F7F5F0] active:bg-stone-200 text-[#4B5563] transition-colors cursor-pointer"
                         aria-label="Increase quantity"
                       >
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus className="w-4 h-4" />
                       </button>
                     </div>
                     <span className="text-xs font-bold text-[#B45309]">
@@ -175,7 +198,7 @@ export default function CartDrawer() {
                 </div>
                 <button
                   onClick={() => removeItem(item.id)}
-                  className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                  className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center text-red-500 hover:text-red-700 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
                   aria-label="Remove item"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -196,17 +219,17 @@ export default function CartDrawer() {
               <div className="flex justify-between text-xs text-[#4B5563]">
                 <span>ডেলিভারি চার্জ</span>
                 <span>
-                  {remainingForFreeShipping === 0 ? (
-                    <strong className="text-emerald-800 font-bold">ফ্রি</strong>
+                  {totals.isFreeDelivery ? (
+                    <strong className="text-emerald-800 font-bold">ফ্রি ডেলিভারি</strong>
                   ) : (
-                    '৳৭০ (সাতক্ষীরা) / ৳১২০ (বাইরে)'
+                    `৳${totals.insideCharge} (সাতক্ষীরা) / ৳${totals.outsideCharge} (বাইরে)`
                   )}
                 </span>
               </div>
               <div className="flex justify-between text-sm font-bold text-[#016831] pt-2 border-t border-[#E8E2D5]">
                 <span>সর্বমোট</span>
                 <span className="text-[#B45309] text-base">
-                  ৳{totalPrice + (remainingForFreeShipping === 0 ? 0 : 70)}
+                  ৳{totals.total}
                 </span>
               </div>
             </div>

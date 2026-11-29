@@ -236,7 +236,7 @@ export default function HalumChatWindow({
     }
 
     if (text.includes('৳১,০০০ এর মধ্যে') || text.includes('১০০০') || text.includes('1000')) {
-      const khalsiHoney = catalogProducts.find((p) => p.slug === 'sundarbans-pure-khalsi-honey') || catalogProducts[0];
+      const khalsiHoney = catalogProducts.find((p) => p.slug === 'sundarban-raw-honey' || p.slug === 'sundarban-raw-huny' || p.slug === 'sundarbans-pure-khalsi-honey') || catalogProducts[0];
       setTimeout(() => {
         const botMsg = {
           id: `quiz-res-1000-${Date.now()}`,
@@ -522,7 +522,7 @@ export default function HalumChatWindow({
                       type="text"
                       value={trackingCardInput}
                       onChange={(e) => setTrackingCardInput(e.target.value)}
-                      placeholder="যেমন: 01712345678 বা ORD-12345"
+                      placeholder="যেমন: 01XXXXXXXXX বা SKG-123456"
                       className="flex-1 px-3 py-2 text-xs rounded-xl border border-amber-200 bg-white focus:outline-none focus:border-[#016831] text-stone-800 placeholder-stone-400"
                     />
                     <button

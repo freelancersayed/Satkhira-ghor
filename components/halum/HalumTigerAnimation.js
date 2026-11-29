@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { deliveryConfig } from '@/lib/deliveryConfig';
 
 /**
  * HalumTigerAnimation (হালুম মামা - ২.৫ডি অন-স্ক্রিন শুভঙ্কর)
@@ -50,7 +51,8 @@ export default function HalumTigerAnimation({
   const isTalking = state === 'talking';
 
   if (isMinimized) {
-    const progress = Math.min(100, Math.round((cartSubtotal / 1500) * 100));
+    const threshold = deliveryConfig.freeDeliveryThreshold || 1499;
+    const progress = Math.min(100, Math.round((cartSubtotal / threshold) * 100));
     const circumference = 2 * Math.PI * 30; // ~188.5
     const strokeDashoffset = circumference * (1 - progress / 100);
 

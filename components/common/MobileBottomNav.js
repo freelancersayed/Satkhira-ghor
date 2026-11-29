@@ -68,12 +68,12 @@ export default function MobileBottomNav() {
         : []
   ).filter((c) => c.id !== 'all' && c.slug !== 'all').slice(0, 6);
 
-  const helpline = content?.hero?.helpline || '০১৭১২-৩৪৫৬৭৮';
+  const helpline = content?.settings?.helpline || content?.hero?.helpline || '01320-761176';
   // Normalize Bengali digits (০-৯) to English digits (0-9) for standard tel: and wa.me protocols
   const bnToEn = (str) =>
     (str || '').replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d));
   const rawHelpline = bnToEn(helpline);
-  const helplineDigits = rawHelpline.replace(/[^\d+]/g, '') || '01712345678';
+  const helplineDigits = rawHelpline.replace(/[^\d+]/g, '') || '01320761176';
   const cleanPhoneWithoutCountry = helplineDigits.replace(/^\+?88/, '');
   const whatsappNumber = cleanPhoneWithoutCountry.startsWith('0')
     ? '88' + cleanPhoneWithoutCountry
@@ -81,7 +81,7 @@ export default function MobileBottomNav() {
       ? '880' + cleanPhoneWithoutCountry
       : helplineDigits.startsWith('88')
         ? helplineDigits
-        : '8801712345678';
+        : '8801320761176';
 
   useEffect(() => {
     setMounted(true);

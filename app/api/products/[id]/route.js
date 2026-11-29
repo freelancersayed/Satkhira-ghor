@@ -72,7 +72,10 @@ export async function PUT(request, { params }) {
         ...body,
         ...(imagesUpdate ? { images: imagesUpdate } : {}),
         price: body.price !== undefined ? Number(body.price) : undefined,
-        originalPrice: body.originalPrice !== undefined ? Number(body.originalPrice) : undefined,
+        originalPrice:
+          body.originalPrice !== undefined
+            ? (body.originalPrice && Number(body.originalPrice) > 0 ? Number(body.originalPrice) : null)
+            : undefined,
         stock: body.stock !== undefined ? Number(body.stock) : undefined,
       },
       { new: true, runValidators: true }

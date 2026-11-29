@@ -29,8 +29,8 @@ const defaultContent = {
     floatingBadge2Title: 'খাঁটি গাওয়া ঘি',
     floatingBadge2Sub: 'দেশি গরুর দুধের ননী',
     topNotice:
-      'সুন্দরবনের খাঁটি মধু ও সাতক্ষীরার খাঁটি গাওয়া ঘিয়ে সারাদেশে ফ্রি ক্যাশ অন ডেলিভারি (১৫০০ টাকার অর্ডারে)',
-    helpline: '০১৭১২-৩৪৫৬৭৮',
+      'সুন্দরবনের খাঁটি মধু ও সাতক্ষীরার খাঁটি গাওয়া ঘিয়ে সারাদেশে ফ্রি ক্যাশ অন ডেলিভারি (১,৪৯৯ টাকার অর্ডারে)',
+    helpline: '01320-761176',
   },
   specialBanner: {
     badgeText: 'সরাসরি মৌয়ালদের থেকে সংগৃহীত',
@@ -38,7 +38,7 @@ const defaultContent = {
     description:
       'কোনো হিটিং বা পাস্তুরাইজেশন ছাড়া মৌচাকের অক্ষুণ্ণ এনজাইম ও প্রাকৃতিক পরাগরেণু সহ আমরা আপনাদের হাতে তুলে দিচ্ছি শতভাগ খাঁটি মধু।',
     buttonText: 'খলসী মধু অর্ডার করুন',
-    buttonLink: '/products/sundarbans-pure-khalsi-honey',
+    buttonLink: '/products/sundarban-raw-honey',
   },
   categorySection: {
     subtitle: 'ক্যাটাগরি সমূহ',
@@ -79,31 +79,31 @@ const defaultContent = {
   },
   settings: {
     // Payment Numbers
-    bkashNumber: '০১৯০৮-৯৪৫১৪৫',
+    bkashNumber: '01320-761176',
     bkashType: 'Send Money (Personal)',
-    nagadNumber: '০১৯০৮-৯৪৫১৪৫',
+    nagadNumber: '01320-761176',
     nagadType: 'Send Money (Personal)',
     rocketNumber: '',
 
     // Contact & Helpline
-    helpline: '০১৯০৮-৯৪৫১৪৫',
-    whatsapp: '01908945145',
+    helpline: '01320-761176',
+    whatsapp: '01320761176',
     email: 'satkhiraghor@gmail.com',
     supportTime: 'সকাল ৯:০০ - রাত ১০:০০',
 
     // Delivery & Free Shipping Offer
-    freeDeliveryThreshold: 1500,
+    freeDeliveryThreshold: 1499,
     insideSatkhiraCharge: 70,
     outsideSatkhiraCharge: 120,
 
     // Store Info & Social
-    storeAddress: 'শ্যামনগর রোড, সাতক্ষীরা সদর, খুলনা বিভাগ, বাংলাদেশ',
+    storeAddress: 'শ্যামনগর রোড, সাতক্ষীরা সদর',
     facebookUrl: 'https://facebook.com',
     youtubeUrl: 'https://youtube.com',
 
     // Announcement
     topNotice:
-      'সুন্দরবনের খাঁটি মধু ও সাতক্ষীরার খাঁটি গাওয়া ঘিয়ে সারাদেশে ফ্রি ক্যাশ অন ডেলিভারি (১৫০০ টাকার অর্ডারে)',
+      'সুন্দরবনের খাঁটি মধু ও সাতক্ষীরার খাঁটি গাওয়া ঘিয়ে সারাদেশে ফ্রি ক্যাশ অন ডেলিভারি (১,৪৯৯ টাকার অর্ডারে)',
 
     // Analytics & Conversion Tracking
     gtmId: '',

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import User from '@/models/User';
-import { comparePassword, signToken } from '@/lib/auth';
+import { comparePassword, signToken, validatePasswordStrength } from '@/lib/auth';
 
 export async function POST(request) {
   try {
@@ -41,12 +41,20 @@ export async function POST(request) {
       );
     }
 
+    const isPrivilegedRole = ['admin', 'manager', 'staff'].includes(user.role);
+    let mustChangePassword = Boolean(user.mustChangePassword);
+    if (isPrivilegedRole && !validatePasswordStrength(password, true).valid) {
+      mustChangePassword = true;
+      await User.updateOne({ _id: user._id }, { $set: { mustChangePassword: true } });
+    }
+
     const token = signToken({
       id: user._id.toString(),
       name: user.name,
       phone: user.phone,
       email: user.email,
       role: user.role,
+      mustChangePassword,
     });
 
     const response = NextResponse.json({
@@ -59,6 +67,7 @@ export async function POST(request) {
         role: user.role,
         address: user.address,
         city: user.city,
+        mustChangePassword,
       },
     });
 

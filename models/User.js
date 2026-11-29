@@ -37,11 +37,23 @@ const UserSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    mustChangePassword: {
+      type: Boolean,
+      default: false,
+    },
+    passwordChangedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
   }
 );
 
-// Prevent re-compiling model in development
+// Ensure hot-reload picks up new schema fields like mustChangePassword
+if (mongoose.models.User && !mongoose.models.User.schema.path('mustChangePassword')) {
+  delete mongoose.models.User;
+}
+
 export default mongoose.models.User || mongoose.model('User', UserSchema);

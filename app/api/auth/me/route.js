@@ -14,7 +14,7 @@ export async function GET(request) {
     }
 
     await connectToDatabase();
-    const user = await User.findById(session.id).select('-password');
+    const user = await User.findById(session.id).select('-password').lean();
 
     if (!user) {
       return NextResponse.json({ user: null }, { status: 200 });
@@ -29,6 +29,7 @@ export async function GET(request) {
         role: user.role,
         address: user.address,
         city: user.city,
+        mustChangePassword: Boolean(user.mustChangePassword || session.mustChangePassword),
       },
     });
   } catch (error) {

@@ -57,8 +57,6 @@ export default function CategorySection({ initialCategories = [], initialCategor
     return [];
   }, [content?.categories, liveCategories]);
 
-  const displayCategories = categoriesList.filter((c) => c.id !== 'all' && c.slug !== 'all');
-
   // Dynamically compute product counts per category with intelligent resilient matching
   const getCategoryCount = (cat) => {
     const slug = cat.slug?.toLowerCase()?.trim() || '';
@@ -76,6 +74,15 @@ export default function CategorySection({ initialCategories = [], initialCategor
 
     return 0;
   };
+
+  const displayCategories = categoriesList
+    .filter((c) => c.id !== 'all' && c.slug !== 'all')
+    .filter((c) => {
+      if (Object.keys(categoryCounts).length > 0) {
+        return getCategoryCount(c) > 0;
+      }
+      return true;
+    });
 
   const toBanglaNum = (num) => {
     const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];

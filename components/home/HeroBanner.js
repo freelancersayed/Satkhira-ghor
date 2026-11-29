@@ -62,7 +62,7 @@ export default function HeroBanner({ initialHero = null }) {
     if (rawHero.sideBanner && typeof rawHero.sideBanner === 'object' && rawHero.sideBanner.url) {
       return {
         url: rawHero.sideBanner.url,
-        link: rawHero.sideBanner.link || '/shop?cat=combos',
+        link: rawHero.sideBanner.link || '/products/sundarban-raw-honey',
         label: rawHero.sideBanner.label || 'স্পেশাল অফার',
         showOnMobile: rawHero.sideBanner.showOnMobile !== false,
       };
@@ -70,7 +70,7 @@ export default function HeroBanner({ initialHero = null }) {
     if (typeof rawHero.sideBanner === 'string' && rawHero.sideBanner.trim()) {
       return {
         url: rawHero.sideBanner.trim(),
-        link: '/shop?cat=combos',
+        link: '/products/sundarban-raw-honey',
         label: 'স্পেশাল অফার',
         showOnMobile: true,
       };
@@ -166,11 +166,6 @@ export default function HeroBanner({ initialHero = null }) {
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
           >
-            {/* Admin Edit Modal Trigger (visible only to admin) */}
-            <div className="absolute top-3 right-3 z-30">
-              <HeroBannerEditModal defaultTab="slides" triggerText="১ম ব্যানার স্লাইডার এডিট" />
-            </div>
-
             {/* Slides (Pure Dynamic Graphics, Zero Static Fallback) */}
             {slides.length === 0 ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-linear-to-br from-[#016831]/5 via-[#FAF8F5] to-[#FEF3C7]/30">
@@ -219,7 +214,7 @@ export default function HeroBanner({ initialHero = null }) {
               })
             )}
 
-            {/* Navigation Arrows */}
+            {/* Navigation Arrows (min 44x44px touch targets) */}
             {slides.length > 1 && (
               <>
                 <button
@@ -230,7 +225,7 @@ export default function HeroBanner({ initialHero = null }) {
                     handlePrev();
                   }}
                   aria-label="Previous Banner"
-                  className="absolute left-2.5 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-white/95 hover:bg-white text-[#016831] hover:text-[#D97706] shadow-md border border-[#E8E2D5] flex items-center justify-center transition-all duration-200 opacity-80 sm:opacity-0 group-hover:opacity-100 hover:scale-105"
+                  className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-white/95 hover:bg-white text-[#016831] hover:text-[#D97706] shadow-md border border-[#E8E2D5] flex items-center justify-center transition-all duration-200 opacity-90 sm:opacity-0 group-hover:opacity-100 active:scale-95 cursor-pointer"
                 >
                   <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
                 </button>
@@ -243,16 +238,16 @@ export default function HeroBanner({ initialHero = null }) {
                     handleNext();
                   }}
                   aria-label="Next Banner"
-                  className="absolute right-2.5 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-white/95 hover:bg-white text-[#016831] hover:text-[#D97706] shadow-md border border-[#E8E2D5] flex items-center justify-center transition-all duration-200 opacity-80 sm:opacity-0 group-hover:opacity-100 hover:scale-105"
+                  className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-white/95 hover:bg-white text-[#016831] hover:text-[#D97706] shadow-md border border-[#E8E2D5] flex items-center justify-center transition-all duration-200 opacity-90 sm:opacity-0 group-hover:opacity-100 active:scale-95 cursor-pointer"
                 >
                   <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
                 </button>
               </>
             )}
 
-            {/* Bottom-Left Dot Indicators */}
+            {/* Bottom-Left Dot Indicators (Apple HIG min 44x44px tap targets with 8px inner dot) */}
             {slides.length > 1 && (
-              <div className="absolute bottom-3 left-4 sm:left-6 z-20 flex items-center gap-1.5 bg-black/30 backdrop-blur-xs px-2.5 py-1 rounded-full border border-white/20">
+              <div className="absolute bottom-2 left-3 sm:bottom-3 sm:left-6 z-20 flex items-center bg-black/40 backdrop-blur-xs px-1.5 py-0.5 rounded-full border border-white/20">
                 {slides.map((_, i) => (
                   <button
                     key={i}
@@ -262,11 +257,15 @@ export default function HeroBanner({ initialHero = null }) {
                       e.stopPropagation();
                       setCurrentIdx(i);
                     }}
-                    className={`h-2 rounded-full transition-all duration-300 ${
-                      i === currentIdx ? 'w-6 bg-[#FAB116]' : 'w-2 bg-white/60 hover:bg-white'
-                    }`}
+                    className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer p-0"
                     aria-label={`স্লাইড ${i + 1}`}
-                  />
+                  >
+                    <span
+                      className={`h-2 rounded-full transition-all duration-300 block pointer-events-none ${
+                        i === currentIdx ? 'w-6 bg-[#FAB116]' : 'w-2 bg-white/60 hover:bg-white'
+                      }`}
+                    />
+                  </button>
                 ))}
               </div>
             )}
@@ -282,11 +281,6 @@ export default function HeroBanner({ initialHero = null }) {
                 : 'hidden'
             } lg:block lg:col-span-4 xl:col-span-4 lg:h-[440px] xl:h-[480px]`}
           >
-            {/* Admin Edit Modal Trigger for 2nd Banner (visible only to admin) */}
-            <div className="absolute top-3 right-3 z-30">
-              <HeroBannerEditModal defaultTab="sideBanner" triggerText="২নং ব্যানার এডিট" />
-            </div>
-
             {sideBanner?.url ? (
               <Link
                 href={sideBanner.link || '/shop?cat=combos'}

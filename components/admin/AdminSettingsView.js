@@ -22,43 +22,58 @@ import {
   ShieldCheck,
   Percent,
   Activity,
+  Search,
 } from 'lucide-react';
 import { useSiteContentStore } from '@/store/siteContentStore';
 import { deliveryConfig } from '@/lib/deliveryConfig';
 
 export const DEFAULT_SETTINGS = {
   // Mobile Banking Payment Numbers
-  bkashNumber: '০১৯০৮-৯৪৫১৪৫',
+  bkashNumber: '01320-761176',
   bkashType: 'Send Money (Personal)',
-  nagadNumber: '০১৯০৮-৯৪৫১৪৫',
+  nagadNumber: '01320-761176',
   nagadType: 'Send Money (Personal)',
   rocketNumber: '',
 
   // Customer Support & Contact
-  helpline: '০১৯০৮-৯৪৫১৪৫',
-  whatsapp: '01908945145',
+  helpline: '01320-761176',
+  whatsapp: '01320761176',
   email: 'satkhiraghor@gmail.com',
   supportTime: 'সকাল ৯:০০ - রাত ১০:০০ (প্রতিদিন)',
 
   // Delivery & Free Shipping Thresholds
-  freeDeliveryThreshold: 1500,
+  freeDeliveryThreshold: 1499,
   insideSatkhiraCharge: 70,
   outsideSatkhiraCharge: 120,
 
   // Physical Location & Social Media Links
-  storeAddress: 'শ্যামনগর রোড, সাতক্ষীরা সদর, খুলনা বিভাগ, বাংলাদেশ',
+  storeAddress: 'শ্যামনগর রোড, সাতক্ষীরা সদর',
   facebookUrl: 'https://facebook.com',
   youtubeUrl: 'https://youtube.com',
 
   // Top Notice / Announcement Banner
   topNotice:
-    'সুন্দরবনের খাঁটি মধু ও সাতক্ষীরার খাঁটি গাওয়া ঘিয়ে সারাদেশে ফ্রি ক্যাশ অন ডেলিভারি (১৫০০ টাকার অর্ডারে)',
+    'সুন্দরবনের খাঁটি মধু ও সাতক্ষীরার খাঁটি গাওয়া ঘিয়ে সারাদেশে ফ্রি ক্যাশ অন ডেলিভারি (১,৪৯৯ টাকার অর্ডারে)',
 
   // Analytics & Conversion Tracking (LazyOnload Zero-Lag)
   gtmId: '',
   pixelId: '',
   gaMeasurementId: '',
   clarityId: '',
+
+  // AI Customer Assistant & Chatbot
+  chatEnabled: true,
+  chatPosition: 'bottom-right', // 'bottom-right' | 'bottom-left'
+  chatDefaultOpen: false,
+
+  // Site-wide SEO & Meta Tags
+  seoMetaTitle: 'সাতক্ষীরা ঘর | Satkhira Ghor - খাঁটি ও প্রাকৃতিক পণ্যের ঠিকানা',
+  seoMetaDescription:
+    'সুন্দরবনের খাঁটি মধু, প্রাচীন বিলোনা পদ্ধতির খাঁটি গাওয়া ঘি, ঘানি ভাঙা সরিষার তেল এবং সাতক্ষীরার ঐতিহ্যবাহী ক্ষীর সন্দেশ। ১০০% নিরাপদ ও কেমিক্যালমুক্ত প্রাকৃতিক খাদ্য সম্ভার।',
+  seoOgImage: '',
+  seoCanonicalUrl: 'https://satkhiraghor.com',
+  seoKeywords:
+    'সুন্দরবনের মধু, খাঁটি গাওয়া ঘি, সাতক্ষীরার সন্দেশ, ঘানি ভাঙা সরিষার তেল, Satkhira Ghor',
 };
 
 const toBanglaNum = (num) => {
@@ -139,7 +154,7 @@ export default function AdminSettingsView({ showNotification }) {
   };
 
   // Live simulation variables
-  const thresholdNum = Number(formState.freeDeliveryThreshold) || 1500;
+  const thresholdNum = Number(formState.freeDeliveryThreshold) || 1499;
   const isFreeSim = simCartAmount >= thresholdNum;
   const insideChargeNum = Number(formState.insideSatkhiraCharge) || 70;
   const outsideChargeNum = Number(formState.outsideSatkhiraCharge) || 120;
@@ -204,6 +219,8 @@ export default function AdminSettingsView({ showNotification }) {
           { id: 'delivery', label: 'ডেলিভারি চার্জ ও অফার', icon: Truck },
           { id: 'store', label: 'ঠিকানা ও সোশ্যাল লিংক', icon: Globe },
           { id: 'analytics', label: 'ট্র্যাকিং ও অ্যানালিটিক্স', icon: Activity },
+          { id: 'chat', label: 'AI চ্যাট ও অ্যাসিস্ট্যান্ট', icon: MessageCircle },
+          { id: 'seo', label: 'সার্চ ইঞ্জিন ও এসইও (SEO)', icon: Search },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -267,7 +284,7 @@ export default function AdminSettingsView({ showNotification }) {
                     type="text"
                     value={formState.bkashNumber}
                     onChange={(e) => handleChange('bkashNumber', e.target.value)}
-                    placeholder="যেমন: 01908945145 বা ০১৯০৮-৯৪৫১৪৫"
+                    placeholder="যেমন: 01320761176 বা 01320-761176"
                     className="w-full px-3 py-2 rounded-xl bg-white border border-pink-300 font-mono text-xs sm:text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#E2136E]/30 focus:border-[#E2136E]"
                   />
                   <div>
@@ -299,7 +316,7 @@ export default function AdminSettingsView({ showNotification }) {
                     type="text"
                     value={formState.nagadNumber}
                     onChange={(e) => handleChange('nagadNumber', e.target.value)}
-                    placeholder="যেমন: 01908945145 বা ০১৯০৮-৯৪৫১৪৫"
+                    placeholder="যেমন: 01320761176 বা 01320-761176"
                     className="w-full px-3 py-2 rounded-xl bg-white border border-amber-300 font-mono text-xs sm:text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#D97706]/30 focus:border-[#D97706]"
                   />
                   <div>
@@ -326,7 +343,7 @@ export default function AdminSettingsView({ showNotification }) {
                   type="text"
                   value={formState.rocketNumber}
                   onChange={(e) => handleChange('rocketNumber', e.target.value)}
-                  placeholder="যেমন: 01908945145-8 (ঐচ্ছিক)"
+                  placeholder="যেমন: 01320761176-8 (ঐচ্ছিক)"
                   className="w-full px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 font-mono text-xs text-stone-800 focus:outline-none focus:border-[#016831]"
                 />
               </div>
@@ -367,7 +384,7 @@ export default function AdminSettingsView({ showNotification }) {
                       required
                       value={formState.helpline}
                       onChange={(e) => handleChange('helpline', e.target.value)}
-                      placeholder="যেমন: ০১৯০৮-৯৪৫১৪৫"
+                      placeholder="যেমন: 01320-761176"
                       className="w-full px-3 py-2 pr-9 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white text-xs sm:text-sm text-stone-900 font-medium focus:outline-none focus:border-[#016831]"
                     />
                     <Phone className="w-4 h-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -388,7 +405,7 @@ export default function AdminSettingsView({ showNotification }) {
                       required
                       value={formState.whatsapp}
                       onChange={(e) => handleChange('whatsapp', e.target.value)}
-                      placeholder="যেমন: 01908945145"
+                      placeholder="যেমন: 01320761176"
                       className="w-full px-3 py-2 pr-9 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white text-xs sm:text-sm text-stone-900 font-medium focus:outline-none focus:border-[#016831]"
                     />
                     <MessageCircle className="w-4 h-4 text-emerald-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -478,7 +495,7 @@ export default function AdminSettingsView({ showNotification }) {
                     required
                     value={formState.freeDeliveryThreshold}
                     onChange={(e) => handleChange('freeDeliveryThreshold', e.target.value)}
-                    placeholder="1500"
+                    placeholder="1499"
                     className="w-full px-3.5 py-2 rounded-xl bg-white border border-emerald-300 font-mono text-sm sm:text-base font-bold text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#016831]/20 focus:border-[#016831]"
                   />
                 </div>
@@ -582,7 +599,7 @@ export default function AdminSettingsView({ showNotification }) {
                   rows={2}
                   value={formState.topNotice}
                   onChange={(e) => handleChange('topNotice', e.target.value)}
-                  placeholder="সুন্দরবনের খাঁটি মধু ও সাতক্ষীরার খাঁটি গাওয়া ঘিয়ে সারাদেশে ফ্রি ক্যাশ অন ডেলিভারি (১৫০০ টাকার অর্ডারে)"
+                  placeholder="সুন্দরবনের খাঁটি মধু ও সাতক্ষীরার খাঁটি গাওয়া ঘিয়ে সারাদেশে ফ্রি ক্যাশ অন ডেলিভারি (১,৪৯৯ টাকার অর্ডারে)"
                   className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white text-xs sm:text-sm text-stone-900 focus:outline-none focus:border-[#016831] resize-none"
                 />
               </div>
@@ -734,6 +751,253 @@ export default function AdminSettingsView({ showNotification }) {
                   <p className="text-[10px] text-stone-500">
                     ভিজিটরদের লাইভ স্ক্রিন ব্রাউজিং ভিডিও রেকর্ডিং ও হিটম্যাপ দেখতে ক্ল্যারিটি আইডি দিন।
                   </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ═════════════════════════════════════════════════════════════════
+              সেকশন ৬: কাস্টমার AI চ্যাট ও ড্র্যাগেবল অ্যাসিস্ট্যান্ট সেটিংস
+              ═════════════════════════════════════════════════════════════════ */}
+          {(activeTab === 'all' || activeTab === 'chat') && (
+            <div className="bg-white rounded-2xl p-4 sm:p-6 border border-stone-200 shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-[#016831] flex items-center justify-center">
+                    <MessageCircle className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-black text-stone-900">
+                      কাস্টমার AI চ্যাট ও ড্র্যাগেবল অ্যাসিস্ট্যান্ট
+                    </h3>
+                    <p className="text-[11px] text-stone-500">
+                      ওয়েবসাইটের ভাসমান AI সহকারী অন/অফ এবং অবস্থান (ডান/বাম) নির্ধারণ করুন
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[10px] font-mono bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded-md border border-emerald-200">
+                  AI Widget
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Chat Enabled Toggle */}
+                <div className="p-3.5 rounded-xl border border-stone-200 bg-stone-50/70 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-stone-800">
+                      AI চ্যাটবট সক্রিয় অবস্থা
+                    </label>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        formState.chatEnabled !== false
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-stone-200 text-stone-600'
+                      }`}
+                    >
+                      {formState.chatEnabled !== false ? 'সক্রিয় (Active)' : 'বন্ধ (Disabled)'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleChange('chatEnabled', true)}
+                      className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all border ${
+                        formState.chatEnabled !== false
+                          ? 'bg-[#016831] text-white border-[#016831] shadow-xs'
+                          : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
+                      }`}
+                    >
+                      চালু রাখুন
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleChange('chatEnabled', false)}
+                      className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all border ${
+                        formState.chatEnabled === false
+                          ? 'bg-red-600 text-white border-red-600 shadow-xs'
+                          : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
+                      }`}
+                    >
+                      বন্ধ রাখুন
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-stone-500">
+                    বন্ধ রাখলে স্টোরফ্রন্টে ভাসমান AI বাটন ও চ্যাট উইন্ডো সম্পূর্ণ হাইড থাকবে।
+                  </p>
+                </div>
+
+                {/* Chat Position Picker */}
+                <div className="p-3.5 rounded-xl border border-stone-200 bg-stone-50/70 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-stone-800">
+                      স্ক্রিনে চ্যাট উইজেটের অবস্থান
+                    </label>
+                    <span className="text-[10px] font-mono text-stone-500">
+                      {formState.chatPosition === 'bottom-left' ? 'নিচে বামে' : 'নিচে ডানে'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleChange('chatPosition', 'bottom-right')}
+                      className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all border ${
+                        (formState.chatPosition || 'bottom-right') === 'bottom-right'
+                          ? 'bg-[#016831] text-white border-[#016831] shadow-xs'
+                          : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
+                      }`}
+                    >
+                      নিচে ডানে (ডিফল্ট)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleChange('chatPosition', 'bottom-left')}
+                      className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all border ${
+                        formState.chatPosition === 'bottom-left'
+                          ? 'bg-[#016831] text-white border-[#016831] shadow-xs'
+                          : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
+                      }`}
+                    >
+                      নিচে বামে
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-stone-500">
+                    মোবাইলে অর্ডার বাটন ও বটম ন্যাভবারের সাথে কোনো সংঘাত হবে না (সেফ মার্জিনে রাখা হয়েছে)।
+                  </p>
+                </div>
+              </div>
+
+              {/* Informative Features List */}
+              <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-100 text-xs text-emerald-950 space-y-1">
+                <span className="font-bold flex items-center gap-1.5 text-[#016831]">
+                  <Sparkles className="w-3.5 h-3.5 text-[#FAB116]" />
+                  <span>AI চ্যাটবটের স্মার্ট ও ফ্লেক্সিবল ফিচারসমূহ:</span>
+                </span>
+                <ul className="list-disc list-inside text-[11px] text-stone-700 space-y-0.5 pt-1">
+                  <li><strong>ড্র্যাগেবল হেডার:</strong> গ্রাহক তার পছন্দমতো যেকোনো স্থানে চ্যাটবক্স সরিয়ে নিতে পারবেন।</li>
+                  <li><strong>মিনিমাইজ বাটন:</strong> চ্যাট চালু রেখেই চ্যাটবক্স সংকুচিত করে সুন্দর বাবলে নামিয়ে রাখা যায়।</li>
+                  <li><strong>মোবাইল অপ্টিমাইজড (৩৯০ পিক্সেল):</strong> স্ক্রিনের অর্ডার বাটন বা ফিক্সড বাটন কখনোই ঢাকবে না।</li>
+                </ul>
+              </div>
+            </div>
+          )}
+
+          {/* ═════════════════════════════════════════════════════════════════
+              সেকশন ৭: সার্চ ইঞ্জিন ও এসইও (Site-wide SEO & Meta Tags)
+              ═════════════════════════════════════════════════════════════════ */}
+          {(activeTab === 'all' || activeTab === 'seo') && (
+            <div className="bg-white rounded-2xl p-4 sm:p-6 border border-stone-200 shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-teal-100 text-teal-800 flex items-center justify-center">
+                    <Search className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-black text-stone-900">
+                      সাইট-ওয়াইড সার্চ ইঞ্জিন ও এসইও (SEO)
+                    </h3>
+                    <p className="text-[11px] text-stone-500">
+                      গুগল সার্চ ও সোশ্যাল মিডিয়া শেয়ারে প্রদর্শিত মেটা টাইটেল, বিবরণ ও ওজি ইমেজ
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[10px] font-mono bg-teal-50 text-teal-800 px-2 py-0.5 rounded-md border border-teal-200">
+                  Google & OG
+                </span>
+              </div>
+
+              {/* Site Meta Title */}
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">
+                  ডিফল্ট সাইট মেটা টাইটেল (Meta Title)
+                </label>
+                <input
+                  type="text"
+                  value={formState.seoMetaTitle || ''}
+                  onChange={(e) => handleChange('seoMetaTitle', e.target.value)}
+                  placeholder="সাতক্ষীরা ঘর | Satkhira Ghor - খাঁটি ও প্রাকৃতিক পণ্যের ঠিকানা"
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white text-xs sm:text-sm text-stone-900 focus:outline-none focus:border-[#016831]"
+                />
+                <p className="text-[10px] text-stone-500 mt-0.5">
+                  গুগল সার্চে নীল রঙের হেডলাইন হিসেবে প্রদর্শিত হয় (সর্বোচ্চ ৬০-৭০ অক্ষর প্রস্তাবিত)।
+                </p>
+              </div>
+
+              {/* Site Meta Description */}
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">
+                  ডিফল্ট মেটা বিবরণ (Meta Description)
+                </label>
+                <textarea
+                  rows={3}
+                  value={formState.seoMetaDescription || ''}
+                  onChange={(e) => handleChange('seoMetaDescription', e.target.value)}
+                  placeholder="সুন্দরবনের খাঁটি মধু, প্রাচীন বিলোনা পদ্ধতির খাঁটি গাওয়া ঘি, ঘানি ভাঙা সরিষার তেল এবং সাতক্ষীরার ঐতিহ্যবাহী ক্ষীর সন্দেশ..."
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white text-xs sm:text-sm text-stone-900 focus:outline-none focus:border-[#016831] resize-none"
+                />
+                <p className="text-[10px] text-stone-500 mt-0.5">
+                  গুগল সার্চ রেজাল্ট ও ফেসবুক শেয়ারে প্রদর্শিত বিবরণ (১২০-১৬০ অক্ষর প্রস্তাবিত)।
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Canonical URL */}
+                <div>
+                  <label className="block text-xs font-bold text-stone-700 mb-1">
+                    ক্যানোনিকাল ইউআরএল (Canonical URL)
+                  </label>
+                  <input
+                    type="url"
+                    value={formState.seoCanonicalUrl || ''}
+                    onChange={(e) => handleChange('seoCanonicalUrl', e.target.value)}
+                    placeholder="https://satkhiraghor.com"
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white text-xs sm:text-sm text-stone-900 focus:outline-none focus:border-[#016831]"
+                  />
+                </div>
+
+                {/* Open Graph Image URL */}
+                <div>
+                  <label className="block text-xs font-bold text-stone-700 mb-1">
+                    সোশ্যাল শেয়ার থাম্বনেইল (OG Image URL)
+                  </label>
+                  <input
+                    type="text"
+                    value={formState.seoOgImage || ''}
+                    onChange={(e) => handleChange('seoOgImage', e.target.value)}
+                    placeholder="যেমন: /uploads/og_banner.jpg"
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white text-xs sm:text-sm text-stone-900 focus:outline-none focus:border-[#016831]"
+                  />
+                </div>
+              </div>
+
+              {/* SEO Keywords */}
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">
+                  সাইট কি-ওয়ার্ডস (কমা দিয়ে আলাদা)
+                </label>
+                <input
+                  type="text"
+                  value={formState.seoKeywords || ''}
+                  onChange={(e) => handleChange('seoKeywords', e.target.value)}
+                  placeholder="সুন্দরবনের মধু, খাঁটি গাওয়া ঘি, সাতক্ষীরার সন্দেশ, ঘানি ভাঙা সরিষার তেল, Satkhira Ghor"
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white text-xs sm:text-sm text-stone-900 focus:outline-none focus:border-[#016831]"
+                />
+              </div>
+
+              {/* Google Snippet Live Preview */}
+              <div className="p-3 bg-stone-50 rounded-xl border border-stone-200 space-y-1">
+                <span className="text-[10px] font-bold text-stone-500 uppercase tracking-wider block">
+                  গুগল সার্চ প্রিভিউ (SERP Preview)
+                </span>
+                <div className="space-y-0.5">
+                  <div className="text-xs font-mono text-emerald-800 truncate">
+                    {formState.seoCanonicalUrl || 'https://satkhiraghor.com'}
+                  </div>
+                  <div className="text-sm font-bold text-blue-700 hover:underline cursor-pointer leading-tight">
+                    {formState.seoMetaTitle || 'সাতক্ষীরা ঘর | Satkhira Ghor - খাঁটি ও প্রাকৃতিক পণ্যের ঠিকানা'}
+                  </div>
+                  <div className="text-xs text-stone-600 line-clamp-2 leading-relaxed">
+                    {formState.seoMetaDescription || 'সুন্দরবনের খাঁটি মধু, প্রাচীন বিলোনা পদ্ধতির খাঁটি গাওয়া ঘি, ঘানি ভাঙা সরিষার তেল...'}
+                  </div>
                 </div>
               </div>
             </div>
@@ -990,6 +1254,42 @@ export default function AdminSettingsView({ showNotification }) {
                   )}
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* লাইভ প্রিভিউ ৫: AI চ্যাট উইজেট লাইভ অবস্থান প্রিভিউ */}
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-stone-200 shadow-xs space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-stone-100 text-xs font-black text-stone-800">
+              <span className="flex items-center gap-1.5">
+                <MessageCircle className="w-4 h-4 text-emerald-600" />
+                <span>AI চ্যাট উইজেট প্রিভিউ</span>
+              </span>
+              <span
+                className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                  formState.chatEnabled !== false
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-stone-100 text-stone-500'
+                }`}
+              >
+                {formState.chatEnabled !== false ? 'অনলাইন' : 'অফলাইন'}
+              </span>
+            </div>
+
+            <div className="p-3 bg-stone-50 rounded-xl border border-stone-200 text-xs space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-stone-600">অবস্থান:</span>
+                <span className="font-bold text-stone-900">
+                  {formState.chatPosition === 'bottom-left' ? 'নিচে বামে' : 'নিচে ডানে'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-stone-600">ড্র্যাগ ও মুভ:</span>
+                <span className="font-bold text-emerald-700">সক্রিয় (Movable)</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-stone-600">মোবাইল সেফ প্যাডিং:</span>
+                <span className="font-mono text-stone-700">74px (অর্ডার বাটন সেফ)</span>
+              </div>
             </div>
           </div>
         </div>

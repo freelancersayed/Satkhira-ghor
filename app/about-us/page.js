@@ -1,14 +1,21 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { ShieldCheck, Heart, Sparkles, MapPin, Phone, Mail, Award, CheckCircle } from 'lucide-react';
+import { getPageContent } from '@/lib/getPagesContent';
 
-export const metadata = {
-  title: 'আমাদের গল্প | সাতক্ষীরা ঘর - সুন্দরবনের খাঁটি খাদ্য সম্ভার',
-  description:
-    'সাতক্ষীরা ঘর-এর উৎপত্তি, সুন্দরবনের ঐতিহ্যবাহী মৌয়াল ও খামারিদের খাঁটি পণ্য সরাসরি আপনার খাবার টেবিলে পৌঁছে দেওয়ার আমাদের অঙ্গীকার।',
-};
+export const revalidate = 60;
 
-export default function AboutUsPage() {
+export async function generateMetadata() {
+  const page = await getPageContent('about');
+  return {
+    title: page?.title ? `${page.title} | সাতক্ষীরা ঘর` : 'আমাদের গল্প | সাতক্ষীরা ঘর - সুন্দরবনের খাঁটি খাদ্য সম্ভার',
+    description: page?.subtitle || 'সাতক্ষীরা ঘর-এর উৎপত্তি, সুন্দরবনের ঐতিহ্যবাহী মৌয়াল ও খামারিদের খাঁটি পণ্য সরাসরি আপনার খাবার টেবিলে পৌঁছে দেওয়ার আমাদের অঙ্গীকার।',
+  };
+}
+
+export default async function AboutUsPage() {
+  const page = await getPageContent('about');
+
   return (
     <div className="py-12 sm:py-20 bg-[#FDFBF7]">
       <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 space-y-16">
@@ -19,10 +26,10 @@ export default function AboutUsPage() {
             আমাদের আত্মপ্রকাশ ও অঙ্গীকার
           </span>
           <h1 className="text-3xl sm:text-5xl font-black text-[#016831] tracking-tight">
-            প্রকৃতির খাঁটি স্বাদ ঘরে ঘরে পৌঁছে দেওয়ার গল্প
+            {page?.title || 'প্রকৃতির খাঁটি স্বাদ ঘরে ঘরে পৌঁছে দেওয়ার গল্প'}
           </h1>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            ‘সাতক্ষীরা ঘর’ সুন্দরবনের কোল ঘেঁষে গড়ে ওঠা একটি বিশ্বস্ত অর্গানিক কৃষি ও খাদ্য প্ল্যাটফর্ম। যেখানে ভেজালমুক্ত বিশুদ্ধতাই আমাদের একমাত্র পরিচয়।
+            {page?.subtitle || '‘সাতক্ষীরা ঘর’ সুন্দরবনের কোল ঘেঁষে গড়ে ওঠা একটি বিশ্বস্ত অর্গানিক কৃষি ও খাদ্য প্ল্যাটফর্ম। যেখানে ভেজালমুক্ত বিশুদ্ধতাই আমাদের একমাত্র পরিচয়।'}
           </p>
         </div>
 
@@ -53,68 +60,58 @@ export default function AboutUsPage() {
             <h2 className="text-2xl sm:text-3xl font-extrabold text-[#016831]">
               কেন গড়ে তুললাম ‘সাতক্ষীরা ঘর’?
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              আজকের দিনে বাজারে ভেজালহীন খাঁটি খাবার খুঁজে পাওয়া এক বড় চ্যালেঞ্জ। সুন্দরবনের প্রাকৃতিক খাঁটি মধু কিংবা মা-দাদিদের আমলের বিলোনা পদ্ধতিতে তৈরি গাওয়া ঘির যে অপার্থিব সুবাস ও পুষ্টিগুণ, তা শহুরে জীবনে প্রায় হারিয়ে যেতে বসেছিল।
-            </p>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              সাতক্ষীরার সন্তান হিসেবে আমরা সিদ্ধান্ত নিই—উপকূলবর্তী শ্যামনগর, আশাশুনি ও কলারোয়ার ঐতিহ্যবাহী বিশুদ্ধ খাদ্যপণ্য সরাসরি কোনো মধ্যস্বত্বভোগী ছাড়া ভোক্তার দোরগোড়ায় পৌঁছে দেব। এভাবে একদিকে যেমন ভোক্তা পাচ্ছেন শতভাগ খাঁটি পণ্য, অন্যদিকে সুন্দরবনের মৌয়াল ও খামারিরা পাচ্ছেন তাদের ঘামের ন্যায্য পারিশ্রমিক।
-            </p>
-
-            <div className="grid grid-cols-2 gap-4 pt-3">
-              <div className="flex items-center gap-2">
-                <CheckCircle className="w-4 h-4 text-[#016831]" />
-                <span className="text-xs font-bold text-[#016831]">জিরো ভেজাল নীতি</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle className="w-4 h-4 text-[#016831]" />
-                <span className="text-xs font-bold text-[#016831]">কাচের জারে নিরাপদ সংরক্ষণ</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle className="w-4 h-4 text-[#016831]" />
-                <span className="text-xs font-bold text-[#016831]">কোল্ড-প্রেসড তেল নিষ্কাশন</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle className="w-4 h-4 text-[#016831]" />
-                <span className="text-xs font-bold text-[#016831]">শতভাগ মানিব্যাক গ্যারান্টি</span>
-              </div>
-            </div>
+            {page?.sections && page.sections.length > 0 ? (
+              page.sections.map((sec, idx) => (
+                <div key={sec.id || idx} className="space-y-1.5">
+                  <h3 className="font-bold text-sm text-[#016831]">{sec.title}</h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                    {sec.content}
+                  </p>
+                </div>
+              ))
+            ) : (
+              <>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  আজকের দিনে বাজারে ভেজালহীন খাঁটি খাবার খুঁজে পাওয়া এক বড় চ্যালেঞ্জ। সুন্দরবনের প্রাকৃতিক খাঁটি মধু কিংবা মা-দাদিদের আমলের বিলোনা পদ্ধতিতে তৈরি গাওয়া ঘির যে অপার্থিব সুবাস ও পুষ্টিগুণ, তা শহুরে জীবনে প্রায় হারিয়ে যেতে বসেছিল।
+                </p>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  সাতক্ষীরার সন্তান হিসেবে আমরা সিদ্ধান্ত নিই—উপকূলবর্তী শ্যামনগর, আশাশুনি ও কলারোয়ার ঐতিহ্যবাহী বিশুদ্ধ খাদ্যপণ্য সরাসরি কোনো মধ্যস্বত্বভোগী ছাড়া ভোক্তার দোরগোড়ায় পৌঁছে দেব। এভাবে একদিকে যেমন ভোক্তা পাচ্ছেন শতভাগ খাঁটি পণ্য, অন্যদিকে সুন্দরবনের মৌয়াল ও খামারিরা পাচ্ছেন তাদের ঘামের ন্যায্য পারিশ্রমিক।
+                </p>
+              </>
+            )}
           </div>
         </div>
 
-        {/* Pillars of Purity */}
-        <div className="bg-white p-8 sm:p-14 rounded-3xl border border-[#E8E2D5] shadow-sm space-y-8">
+        {/* Pillars of Trust */}
+        <div className="space-y-8">
           <div className="text-center max-w-xl mx-auto">
-            <span className="text-xs font-bold text-amber-700 uppercase tracking-widest">
-              আমাদের মূল স্তম্ভ
-            </span>
-            <h3 className="text-2xl font-black text-[#016831] mt-1">
-              যে ৪টি মূলনীতির ওপর দাঁড়িয়ে সাতক্ষীরা ঘর
-            </h3>
+            <h3 className="text-2xl font-black text-[#016831]">আমাদের ৪টি মূল স্তম্ভ</h3>
+            <p className="text-xs text-slate-500 mt-1">যার ওপর দাঁড়িয়ে সাতক্ষীরা ঘরের প্রতিটি পদক্ষেপ</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="bg-[#FDFBF7] p-6 rounded-2xl border border-[#E8E2D5] shadow-sm">
-              <div className="w-12 h-12 rounded-xl bg-emerald-50 text-[#016831] flex items-center justify-center mb-4">
+            <div className="bg-[#FDFBF7] p-6 rounded-2xl border border-[#E8E2D5] shadow-xs">
+              <div className="w-12 h-12 rounded-xl bg-emerald-100/60 text-[#016831] flex items-center justify-center mb-4">
                 <ShieldCheck className="w-6 h-6" />
               </div>
-              <h4 className="font-bold text-sm text-[#016831]">১. খাঁটি হওয়ার নিশ্চয়তা</h4>
+              <h4 className="font-bold text-sm text-[#016831]">১. শূন্য ভেজাল নিশ্চয়তা</h4>
               <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                কোনো চিনি বা সিরাপ মেশানো হয় না। সম্পূর্ণ কাঁচা ও অপরিশোধিত অবস্থায় বোতলজাত করা হয়।
+                কোনো আর্টিফিসিয়াল ফ্লেভার, কেমিক্যাল বা প্রিজারভেটিভ ছাড়া সরাসরি প্রকৃতি থেকে আহরিত।
               </p>
             </div>
 
-            <div className="bg-[#FDFBF7] p-6 rounded-2xl border border-[#E8E2D5] shadow-sm">
-              <div className="w-12 h-12 rounded-xl bg-[#FEF3C7] text-[#D97706] flex items-center justify-center mb-4">
+            <div className="bg-[#FDFBF7] p-6 rounded-2xl border border-[#E8E2D5] shadow-xs">
+              <div className="w-12 h-12 rounded-xl bg-amber-100/60 text-amber-700 flex items-center justify-center mb-4">
                 <Heart className="w-6 h-6" />
               </div>
-              <h4 className="font-bold text-sm text-[#016831]">২. কৃষকের ন্যায্যমূল্য</h4>
+              <h4 className="font-bold text-sm text-[#016831]">২. মৌয়ালদের ক্ষমতায়ন</h4>
               <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                উপকূলীয় প্রান্তিক মৌয়াল ও খামারিদের জীবনমান উন্নয়নে আমরা ন্যায্যমূল্য নিশ্চিত করি।
+                সুন্দরবনের ঐতিহ্যবাহী মৌয়ালদের ন্যায্য মজুরি দিয়ে উপকূলীয় অর্থনীতিতে ভূমিকা রাখা।
               </p>
             </div>
 
-            <div className="bg-[#FDFBF7] p-6 rounded-2xl border border-[#E8E2D5] shadow-sm">
-              <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-800 flex items-center justify-center mb-4">
+            <div className="bg-[#FDFBF7] p-6 rounded-2xl border border-[#E8E2D5] shadow-xs">
+              <div className="w-12 h-12 rounded-xl bg-emerald-100/60 text-[#016831] flex items-center justify-center mb-4">
                 <Award className="w-6 h-6" />
               </div>
               <h4 className="font-bold text-sm text-[#016831]">৩. ঐতিহ্যবাহী পদ্ধতি</h4>
@@ -123,7 +120,7 @@ export default function AboutUsPage() {
               </p>
             </div>
 
-            <div className="bg-[#FDFBF7] p-6 rounded-2xl border border-[#E8E2D5] shadow-sm">
+            <div className="bg-[#FDFBF7] p-6 rounded-2xl border border-[#E8E2D5] shadow-xs">
               <div className="w-12 h-12 rounded-xl bg-emerald-100/60 text-[#016831] flex items-center justify-center mb-4">
                 <Sparkles className="w-6 h-6" />
               </div>
@@ -136,14 +133,14 @@ export default function AboutUsPage() {
         </div>
 
         {/* Contact & Location Card */}
-        <div className="bg-white rounded-3xl p-8 sm:p-12 border border-[#E8E2D5] shadow-sm grid grid-cols-1 md:grid-cols-3 gap-8 text-center md:text-left">
+        <div className="bg-white rounded-3xl p-8 sm:p-12 border border-[#E8E2D5] shadow-xs grid grid-cols-1 md:grid-cols-3 gap-8 text-center md:text-left">
           <div className="flex flex-col items-center md:items-start gap-2">
             <div className="p-3 bg-[#FDFBF7] text-[#016831] rounded-2xl border border-[#E8E2D5]">
               <MapPin className="w-6 h-6" />
             </div>
             <h4 className="font-bold text-sm text-[#016831]">প্রধান কার্যালয় ও সংগ্রহ কেন্দ্র</h4>
             <p className="text-xs text-slate-600">
-              সুন্দরবন ইকো পার্ক রোড, শ্যামনগর, সাতক্ষীরা-৯৪৫৮
+              শ্যামনগর রোড, সাতক্ষীরা সদর
             </p>
           </div>
 
@@ -152,9 +149,15 @@ export default function AboutUsPage() {
               <Phone className="w-6 h-6" />
             </div>
             <h4 className="font-bold text-sm text-[#016831]">সরাসরি হেল্পলাইন ও হোয়াটসঅ্যাপ</h4>
-            <p className="text-xs text-slate-600">
-              +৮৮০ ১৭১২-৩৪৫৬৭৮ (সকাল ৯টা - রাত ১০টা)
-            </p>
+            <div className="text-xs text-slate-600 space-y-0.5">
+              <a href="tel:+8801320761176" className="hover:underline font-bold text-slate-900 block">
+                01320-761176
+              </a>
+              <a href="https://wa.me/8801320761176" target="_blank" rel="noopener noreferrer" className="hover:underline text-emerald-700 block font-medium">
+                WhatsApp: 01320-761176
+              </a>
+              <span className="text-[11px] text-slate-500 block">(সকাল ৯টা - রাত ১০টা)</span>
+            </div>
           </div>
 
           <div className="flex flex-col items-center md:items-start gap-2">
@@ -172,9 +175,10 @@ export default function AboutUsPage() {
         <div className="text-center pt-4">
           <Link
             href="/shop"
-            className="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black rounded-2xl shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+            className="inline-flex items-center gap-2 px-8 py-3.5 rounded-2xl bg-[#016831] text-white font-bold hover:bg-[#014D24] shadow-md transition-all active:scale-95 text-sm"
           >
-            <span>আমাদের অর্গানিক পণ্যগুলো দেখুন</span>
+            <span>আমাদের খাদ্য সম্ভার দেখুন</span>
+            <CheckCircle className="w-4 h-4 text-[#FAB116]" />
           </Link>
         </div>
       </div>

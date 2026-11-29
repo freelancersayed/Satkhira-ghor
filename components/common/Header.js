@@ -28,10 +28,10 @@ import SearchBar from '@/components/common/SearchBar';
 import { categories } from '@/data/products';
 
 const cleanTelNumber = (num) => {
-  if (!num) return '+8801712345678';
+  if (!num) return '+8801320761176';
   const bnToEn = num.replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d));
   const digits = bnToEn.replace(/[^\d+]/g, '');
-  return digits || '+8801712345678';
+  return digits || '+8801320761176';
 };
 
 export default function Header() {
@@ -137,9 +137,9 @@ export default function Header() {
       name: 'topNotice',
       label: 'টপ নোটিশ বার বার্তা',
       placeholder:
-        'সুন্দরবনের খাঁটি মধু ও সাতক্ষীরার খাঁটি গাওয়া ঘিয়ে সারাদেশে ফ্রি ক্যাশ অন ডেলিভারি (১৫০০ টাকার অর্ডারে)',
+        'সুন্দরবনের খাঁটি মধু ও সাতক্ষীরার খাঁটি গাওয়া ঘিয়ে সারাদেশে ফ্রি ক্যাশ অন ডেলিভারি (১,৪৯৯ টাকার অর্ডারে)',
     },
-    { name: 'helpline', label: 'হেল্পলাইন মোবাইল নম্বর', placeholder: '০১৭১২-৩৪৫৬৭৮' },
+    { name: 'helpline', label: 'হেল্পলাইন মোবাইল নম্বর', placeholder: '01320-761176' },
   ];
 
   const rawCategories = content?.categories;
@@ -165,8 +165,8 @@ export default function Header() {
           <div className="flex items-center gap-2">
             <span className="inline-block w-2 h-2 rounded-full bg-[#F59E0B] animate-pulse flex-shrink-0" />
             <span className="truncate max-w-xs sm:max-w-xl text-[11px] sm:text-xs">
-              {hero.topNotice ||
-                'সুন্দরবনের খাঁটি মধু ও সাতক্ষীরার খাঁটি গাওয়া ঘিয়ে সারাদেশে ফ্রি ক্যাশ অন ডেলিভারি (১৫০০ টাকার অর্ডারে)'}
+              {content?.settings?.topNotice || hero.topNotice ||
+                'সুন্দরবনের খাঁটি মধু ও সাতক্ষীরার খাঁটি গাওয়া ঘিয়ে সারাদেশে ফ্রি ক্যাশ অন ডেলিভারি (১,৪৯৯ টাকার অর্ডারে)'}
             </span>
             {user?.role === 'admin' && (
               <AdminSectionEditModal
@@ -185,11 +185,11 @@ export default function Header() {
               <span>অর্ডার ট্র্যাক</span>
             </Link>
             <a
-              href={`tel:${hero.helpline || '+8801712345678'}`}
+              href={`tel:${cleanTelNumber(content?.settings?.helpline || hero.helpline)}`}
               className="flex items-center gap-1.5 hover:text-[#F59E0B] transition-colors font-bold text-[#F59E0B]"
             >
               <PhoneCall className="w-3.5 h-3.5" />
-              <span>হেল্পলাইন: {hero.helpline || '০১৭১২-৩৪৫৬৭৮'}</span>
+              <span>হেল্পলাইন: {content?.settings?.helpline || hero.helpline || '01320-761176'}</span>
             </a>
           </div>
         </div>
@@ -200,15 +200,15 @@ export default function Header() {
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
 
           {/* ═════════════════════════════════════════════════════════════════
-              ১. মোবাইল হেডার বার (< md): বামে মেনু | মাঝে লোগো ও নাম | ডানে কার্ট
+              ১. মোবাইল ও ট্যাবলেট হেডার বার (< lg): বামে মেনু | মাঝে লোগো | ডানে ফোন ও কার্ট
               ═════════════════════════════════════════════════════════════════ */}
-          <div className="flex md:hidden items-center justify-between h-15 xs:h-16">
-            {/* বাম পাশে: মোবাইল মেনু বাটন */}
-            <div className="flex-shrink-0 w-11 flex justify-start">
+          <div className="flex lg:hidden items-center justify-between h-15 sm:h-16">
+            {/* বাম পাশে: মোবাইল মেনু বাটন (min 44px tap target) */}
+            <div className="flex-shrink-0 flex justify-start">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="p-2 -ml-1 rounded-xl text-[#016831] hover:bg-stone-200/50 active:scale-95 transition-all focus:outline-none"
+                className="p-2.5 -ml-1.5 rounded-xl text-[#016831] hover:bg-stone-200/50 active:scale-95 transition-all focus:outline-none min-w-[44px] min-h-[44px] flex items-center justify-center"
                 aria-label="মোবাইল মেনু খুলুন"
               >
                 <Menu className="w-6 h-6 stroke-[2.2]" />
@@ -216,9 +216,9 @@ export default function Header() {
             </div>
 
             {/* সেন্টারে: ব্র্যান্ড লোগো ও নাম */}
-            <div className="flex-1 flex justify-center items-center min-w-0 px-1">
+            <div className="flex-1 flex justify-center items-center min-w-0 px-2">
               <Link href="/" className="flex items-center gap-2 group max-w-full">
-                <div className="w-9 h-9 relative flex-shrink-0 group-hover:scale-105 transition-transform duration-200">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 relative flex-shrink-0 group-hover:scale-105 transition-transform duration-200">
                   <Image
                     src={brandLogo}
                     alt={brandName}
@@ -231,24 +231,33 @@ export default function Header() {
                   />
                 </div>
                 <div className="flex flex-col text-left truncate">
-                  <span className="text-base font-extrabold tracking-tight text-[#016831] flex items-center leading-tight truncate">
+                  <span className="text-base sm:text-lg font-extrabold tracking-tight text-[#016831] flex items-center leading-tight truncate">
                     সাতক্ষীরা <span className="text-[#FAB116] ml-1">ঘর</span>
                   </span>
-                  <span className="text-[7.5px] font-bold tracking-wider uppercase text-[#E08E00] leading-none mt-0.5">
+                  <span className="text-[7.5px] sm:text-[8.5px] font-bold tracking-wider uppercase text-[#E08E00] leading-none mt-0.5">
                     Pure & Organic
                   </span>
                 </div>
               </Link>
             </div>
 
-            {/* ডান পাশে: শপিং কার্ট বাটন */}
-            <div className="flex-shrink-0 w-11 flex justify-end">
+            {/* ডান পাশে: ফোন কল ও শপিং কার্ট বাটন */}
+            <div className="flex-shrink-0 flex items-center gap-1 justify-end">
+              <a
+                href={`tel:${cleanTelNumber(content?.settings?.helpline || hero.helpline)}`}
+                className="p-2.5 rounded-xl text-[#016831] hover:bg-emerald-50 active:scale-95 transition-all min-w-[44px] min-h-[44px] flex items-center justify-center"
+                title="সরাসরি কল দিন"
+                aria-label="সরাসরি কল দিন"
+              >
+                <PhoneCall className="w-5 h-5 text-[#016831]" />
+              </a>
+
               <button
                 type="button"
                 onClick={openCart}
                 id="cart-drawer-toggle-btn-mobile"
                 aria-label="শপিং কার্ট"
-                className="relative p-2 -mr-1 rounded-xl bg-[#016831] text-white hover:bg-[#014D24] active:scale-95 transition-all shadow-xs flex items-center justify-center group"
+                className="relative p-2.5 -mr-1.5 rounded-xl bg-[#016831] text-white hover:bg-[#014D24] active:scale-95 transition-all shadow-xs flex items-center justify-center group min-w-[44px] min-h-[44px]"
               >
                 <ShoppingBag
                   className={`w-5 h-5 text-[#FEF9E7] transition-transform ${badgeBounce ? 'scale-115 text-[#FAB116]' : 'group-hover:scale-110'
@@ -256,7 +265,7 @@ export default function Header() {
                 />
                 {totalItems > 0 && (
                   <span
-                    className={`absolute -top-1.5 -right-1.5 bg-[#FAB116] text-slate-950 font-black text-[10px] w-5 h-5 rounded-full flex items-center justify-center shadow-md border-2 border-white transition-all ${badgeBounce ? 'scale-125 ring-2 ring-white animate-bounce' : 'animate-pulse'
+                    className={`absolute -top-1 -right-1 bg-[#FAB116] text-slate-950 font-black text-[10px] w-5 h-5 rounded-full flex items-center justify-center shadow-md border-2 border-white transition-all ${badgeBounce ? 'scale-125 ring-2 ring-white animate-bounce' : 'animate-pulse'
                       }`}
                   >
                     {totalItems}
@@ -267,9 +276,9 @@ export default function Header() {
           </div>
 
           {/* ═════════════════════════════════════════════════════════════════
-              ২. ডেস্কটপ হেডার বার (>= md স্ক্রিন): বামে লোগো | মাঝে সার্চ | ডানে ইউজার ও কার্ট
+              ২. ডেস্কটপ হেডার বার (>= lg স্ক্রিন): বামে লোগো | মাঝে সার্চ | ডানে ইউজার ও কার্ট
               ═════════════════════════════════════════════════════════════════ */}
-          <div className="hidden md:flex items-center justify-between gap-4 h-18 sm:h-20">
+          <div className="hidden lg:flex items-center justify-between gap-4 h-18 sm:h-20">
             {/* Logo */}
             <div className="flex-shrink-0">
               <Link href="/" className="flex items-center gap-2.5 sm:gap-3 group">
@@ -410,13 +419,13 @@ export default function Header() {
           {/* ═════════════════════════════════════════════════════════════════
               ৩. মোবাইল সার্চবার রো (মোবাইলে টপ বারের নিচে সার্বক্ষণিক দৃশ্যমান)
               ═════════════════════════════════════════════════════════════════ */}
-          <div className="md:hidden pb-2.5 pt-0.5">
+          <div className="lg:hidden pb-2.5 pt-0.5">
             <SearchBar isMobile onCloseMobile={() => setMobileMenuOpen(false)} />
           </div>
         </div>
 
         {/* ── Sub Navigation: Desktop Category Bar (Polli Bazar Style) ── */}
-        <div className="hidden md:block bg-[#FAF8F5] border-t border-[#E8E2D5]/70 py-2">
+        <div className="hidden lg:block bg-[#FAF8F5] border-t border-[#E8E2D5]/70 py-2">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between text-xs font-semibold">
             <div className="flex items-center gap-1 sm:gap-4 overflow-x-auto no-scrollbar py-0.5">
               <Link
@@ -454,7 +463,7 @@ export default function Header() {
             (Rendered via Portal to document.body to ensure 100% overlay over banners)
             ═════════════════════════════════════════════════════════════════ */}
         {mounted && mobileMenuOpen && createPortal(
-          <div className="md:hidden fixed inset-0 z-[9999] flex" role="dialog" aria-modal="true">
+          <div className="lg:hidden fixed inset-0 z-[9999] flex" role="dialog" aria-modal="true">
             {/* Backdrop */}
             <div
               onClick={() => setMobileMenuOpen(false)}
@@ -623,7 +632,7 @@ export default function Header() {
                     className="flex items-center justify-center gap-2 p-3 rounded-2xl bg-[#EBF7F0] text-[#016831] border border-emerald-200 text-xs font-bold hover:bg-emerald-100 transition-colors"
                   >
                     <PhoneCall className="w-4 h-4 text-[#016831]" />
-                    <span>হেল্পলাইন: {content?.settings?.helpline || hero.helpline || '০১৯০৮-৯৪৫১৪৫'}</span>
+                    <span>হেল্পলাইন: {content?.settings?.helpline || hero.helpline || '01320-761176'}</span>
                   </a>
                 </div>
               </div>

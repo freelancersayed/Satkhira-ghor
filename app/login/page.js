@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   ArrowRight,
   Sparkles,
-  KeyRound,
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
@@ -82,15 +81,6 @@ function LoginForm() {
     }
   };
 
-  const handleFillCredentials = (phone, password) => {
-    setFormData((prev) => ({
-      ...prev,
-      phone,
-      password,
-    }));
-    setIsRegister(false);
-  };
-
   return (
     <div className="min-h-screen py-12 sm:py-16 bg-[#FDFBF7] flex items-center justify-center px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-6">
@@ -107,37 +97,6 @@ function LoginForm() {
           <p className="text-xs sm:text-sm text-slate-600">
             সাতক্ষীরা ঘর • খাঁটি ও প্রাকৃতিক পণ্যের বিশ্বস্ত ঠিকানা
           </p>
-        </div>
-
-        {/* Demo Roles Card for quick testing */}
-        <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-4 text-xs text-amber-900 shadow-sm space-y-2.5">
-          <div className="flex items-center gap-2 font-bold text-amber-900">
-            <KeyRound className="w-4 h-4 text-amber-600 flex-shrink-0" />
-            <span>১-ক্লিকে টেস্ট লগইন (RBAC রোল নির্বাচন করুন):</span>
-          </div>
-          <div className="grid grid-cols-3 gap-1.5 pt-1">
-            <button
-              type="button"
-              onClick={() => handleFillCredentials('01700000000', 'admin123')}
-              className="px-2 py-1.5 bg-[#016831] hover:bg-emerald-950 text-white rounded-xl text-[11px] font-bold shadow-2xs transition-all text-center"
-            >
-              👑 অ্যাডমিন
-            </button>
-            <button
-              type="button"
-              onClick={() => handleFillCredentials('01800000000', 'manager123')}
-              className="px-2 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-[11px] font-bold shadow-2xs transition-all text-center"
-            >
-              💼 ম্যানেজার
-            </button>
-            <button
-              type="button"
-              onClick={() => handleFillCredentials('01900000000', 'staff123')}
-              className="px-2 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-[11px] font-bold shadow-2xs transition-all text-center"
-            >
-              🚚 স্টাফ
-            </button>
-          </div>
         </div>
 
         {/* Form Card */}
@@ -258,12 +217,12 @@ function LoginForm() {
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  minLength={isRegister ? 8 : 1}
                   value={formData.password}
                   onChange={(e) =>
                     setFormData({ ...formData, password: e.target.value })
                   }
-                  placeholder="কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড"
+                  placeholder={isRegister ? 'কমপক্ষে ৮ অক্ষরের শক্তিশালী পাসওয়ার্ড' : 'আপনার পাসওয়ার্ড লিখুন'}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E8E2D5] focus:border-[#016831] focus:ring-1 focus:ring-[#016831] outline-none text-xs text-slate-900"
                 />
               </div>

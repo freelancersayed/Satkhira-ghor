@@ -91,14 +91,33 @@ export async function POST(request) {
       const rawSlug = item.slug || '';
 
       let dbProduct = null;
-      if (rawId && mongoose.Types.ObjectId.isValid(rawId)) {
+      // 1. Direct productId check if provided
+      if (item.productId && mongoose.Types.ObjectId.isValid(item.productId)) {
+        dbProduct = await Product.findById(item.productId);
+      }
+      // 2. Direct rawId check
+      if (!dbProduct && rawId && mongoose.Types.ObjectId.isValid(rawId)) {
         dbProduct = await Product.findById(rawId);
       }
+      // 3. Extract base ID before hyphen if composite (e.g. 6afa84f195ae03dbfac9b052-0)
+      if (!dbProduct && typeof rawId === 'string' && rawId.includes('-')) {
+        const candidateId = rawId.split('-')[0];
+        if (candidateId && mongoose.Types.ObjectId.isValid(candidateId)) {
+          dbProduct = await Product.findById(candidateId);
+        }
+      }
+      // 4. Look up by slug
       if (!dbProduct && rawSlug) {
         dbProduct = await Product.findOne({ slug: rawSlug });
       }
       if (!dbProduct && rawId && typeof rawId === 'string') {
-        dbProduct = await Product.findOne({ slug: rawId });
+        const candidateSlug = rawId.split('-')[0];
+        dbProduct = await Product.findOne({ $or: [{ slug: rawId }, { slug: candidateSlug }] });
+      }
+      // 5. Look up by product name
+      if (!dbProduct && item.name) {
+        const cleanName = item.name.split(' (')[0].trim();
+        dbProduct = await Product.findOne({ $or: [{ name: item.name }, { name: cleanName }] });
       }
 
       if (dbProduct) {
@@ -327,6 +346,7 @@ export async function POST(request) {
 
     // 14. Invalidate Performance Caches
     invalidateCache('admin_stats');
+    invalidateCache('products');
 
     return NextResponse.json(
       {

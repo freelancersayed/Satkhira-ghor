@@ -868,7 +868,7 @@ export default function HeroBannerEditModal({
                         {[
                           { label: 'কম্বো অফার', link: '/shop?cat=combos' },
                           { label: 'সকল পণ্য', link: '/shop' },
-                          { label: 'সুন্দরবনের মধু', link: '/products/sundarbans-pure-khalsi-honey' },
+                          { label: 'সুন্দরবনের মধু', link: '/products/sundarban-raw-honey' },
                           { label: 'দেশি গাওয়া ঘি', link: '/products/traditional-bilona-pure-cow-ghee' },
                           { label: 'সরিষার তেল', link: '/products/cold-pressed-mustard-oil-ghani' },
                         ].map((item) => (

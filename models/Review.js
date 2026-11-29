@@ -58,10 +58,15 @@ const ReviewSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    isApproved: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     status: {
       type: String,
-      enum: ['approved', 'pending', 'hidden'],
-      default: 'approved',
+      enum: ['approved', 'pending', 'hidden', 'rejected'],
+      default: 'pending',
       index: true,
     },
     adminReply: {
@@ -77,4 +82,8 @@ const ReviewSchema = new mongoose.Schema(
 // Prevent multiple reviews on the same product by the same user, or allow updating
 ReviewSchema.index({ product: 1, user: 1 });
 
-export default mongoose.models.Review || mongoose.model('Review', ReviewSchema);
+if (mongoose.models && mongoose.models.Review) {
+  delete mongoose.models.Review;
+}
+
+export default mongoose.model('Review', ReviewSchema);

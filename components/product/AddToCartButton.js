@@ -14,7 +14,7 @@ export function getProductVariants(product) {
   }
 
   const basePrice = Number(product.price) || 1000;
-  const baseOrig = Number(product.originalPrice) || Math.round(basePrice * 1.15);
+  const baseOrig = (product.originalPrice && Number(product.originalPrice) > basePrice) ? Number(product.originalPrice) : null;
   const slug = product.slug || '';
   const unit = product.unit || '';
 
@@ -90,17 +90,19 @@ export function getProductVariants(product) {
 
 export default function AddToCartButton({ product }) {
   const { content } = useSiteContentStore();
-  const helpline = content?.hero?.helpline || '০১৯০৮৯৪৫১৪৫';
+  const rawContact = content?.settings?.whatsapp || content?.settings?.helpline || content?.hero?.helpline || '01320-761176';
   const bnToEn = (str) =>
-    (str || '').replace(/[০-৯]/g, (d) => '০১৯০৮৯৪৫১৪৫'.indexOf(d));
-  const rawHelpline = bnToEn(helpline);
-  const cleanPhone = rawHelpline.replace(/[^\d+]/g, '') || '01908945145';
+    (str || '').replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+  const rawHelpline = bnToEn(rawContact);
+  const cleanPhone = rawHelpline.replace(/[^\d]/g, '') || '01320761176';
   const cleanPhoneWithoutCountry = cleanPhone.replace(/^\+?88/, '');
   const whatsappNumber = cleanPhoneWithoutCountry.startsWith('0')
     ? '88' + cleanPhoneWithoutCountry
     : cleanPhoneWithoutCountry.length === 10
       ? '880' + cleanPhoneWithoutCountry
-      : '8801908945145';
+      : cleanPhone.startsWith('88')
+        ? cleanPhone
+        : '8801320761176';
 
   const [quantity, setQuantity] = useState(1);
   const [isAdded, setIsAdded] = useState(false);
@@ -117,7 +119,11 @@ export default function AddToCartButton({ product }) {
 
   const selectedVar = variants[selectedVarIndex] || variants[0];
   const currentPrice = Number(selectedVar.price) || Number(product.price);
-  const currentOrigPrice = Number(selectedVar.originalPrice) || Number(product.originalPrice) || Math.round(currentPrice * 1.15);
+  const currentOrigPrice = (selectedVar.originalPrice && Number(selectedVar.originalPrice) > currentPrice)
+    ? Number(selectedVar.originalPrice)
+    : (product.originalPrice && Number(product.originalPrice) > currentPrice)
+      ? Number(product.originalPrice)
+      : null;
   const currentUnit = selectedVar.size || selectedVar.weight || product.unit;
 
   const discountPercentage = currentOrigPrice > currentPrice
@@ -145,6 +151,8 @@ export default function AddToCartButton({ product }) {
     return {
       ...product,
       id: `${product.id || product._id}-${selectedVar.sku || selectedVarIndex}`,
+      productId: product.id || product._id,
+      slug: product.slug,
       name: `${product.name} (${currentUnit})`,
       price: currentPrice,
       unit: currentUnit,
@@ -206,7 +214,7 @@ export default function AddToCartButton({ product }) {
                   key={idx}
                   type="button"
                   onClick={() => setSelectedVarIndex(idx)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-2 active:scale-95 ${isSelected
+                  className={`min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-2 active:scale-95 cursor-pointer ${isSelected
                       ? 'bg-[#016831] text-white border-[#016831] shadow-md scale-102 ring-2 ring-[#FAB116]/40'
                       : 'bg-white text-slate-800 border-[#E8E2D5] hover:border-[#016831]/50 hover:bg-[#FDFBF7]'
                     }`}
@@ -235,18 +243,18 @@ export default function AddToCartButton({ product }) {
           <button
             type="button"
             onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-            className="p-2.5 text-[#4B5563] hover:bg-[#F7F5F0] hover:text-[#016831] transition-colors"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-[#4B5563] hover:bg-[#F7F5F0] hover:text-[#016831] transition-colors cursor-pointer"
             aria-label="Decrease quantity"
           >
             <Minus className="w-4 h-4" />
           </button>
-          <span className="px-4 font-bold text-sm text-[#016831] min-w-[2.5rem] text-center">
+          <span className="px-3 font-bold text-sm text-[#016831] min-w-[2.5rem] text-center select-none">
             {quantity}
           </span>
           <button
             type="button"
             onClick={() => setQuantity((q) => q + 1)}
-            className="p-2.5 text-[#4B5563] hover:bg-[#F7F5F0] hover:text-[#016831] transition-colors"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-[#4B5563] hover:bg-[#F7F5F0] hover:text-[#016831] transition-colors cursor-pointer"
             aria-label="Increase quantity"
           >
             <Plus className="w-4 h-4" />
@@ -316,19 +324,34 @@ export default function AddToCartButton({ product }) {
       </div>
 
       {/* ── 5. Mobile Slim Sticky Bottom Bar (< 640px) ── */}
-      {/* Slides up smoothly when user scrolls past main action buttons */}
+      {/* Slides up smoothly when user scrolls past main action buttons. z-30 layering (< AI Chat z-40 < Cart Drawer z-100) */}
       {showStickyBar && (
         <aside
           role="region"
           aria-label="Mobile Quick Order Bar"
-          className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E8E2D5] px-3 py-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] shadow-[0_-6px_25px_rgba(0,0,0,0.14)] flex items-center justify-between gap-2.5 animate-slideUp"
+          className="sm:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E8E2D5] px-3 py-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] shadow-[0_-6px_25px_rgba(0,0,0,0.14)] flex items-center justify-between gap-2.5 animate-slideUp"
         >
-          {/* Price & Selected Unit */}
-          <div className="flex flex-col min-w-0 pr-1">
-            <span className="text-[10px] text-[#78716C] truncate font-medium">
-              {currentUnit}
-            </span>
-            <div className="flex items-baseline gap-1">
+          {/* Price & Selected Unit / Variant Dropdown */}
+          <div className="flex flex-col min-w-0 pr-1 flex-1">
+            {variants.length > 1 ? (
+              <select
+                value={selectedVarIndex}
+                onChange={(e) => setSelectedVarIndex(Number(e.target.value))}
+                className="text-[11px] font-bold text-[#016831] bg-emerald-50 border border-emerald-300 rounded-lg px-1.5 py-1 max-w-[145px] outline-none truncate cursor-pointer"
+                aria-label="ভ্যারিয়েন্ট নির্বাচন করুন"
+              >
+                {variants.map((v, idx) => (
+                  <option key={idx} value={idx}>
+                    {v.size || `${idx + 1}`} - ৳{v.price}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="text-[10px] text-[#78716C] truncate font-medium">
+                {currentUnit}
+              </span>
+            )}
+            <div className="flex items-baseline gap-1 mt-0.5">
               <span className="text-base font-black text-[#016831]">
                 ৳{currentPrice * quantity}
               </span>
@@ -345,7 +368,7 @@ export default function AddToCartButton({ product }) {
             <button
               type="button"
               onClick={handleAddToCart}
-              className={`px-3 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1 transition-all active:scale-95 ${isAdded
+              className={`min-h-[44px] px-3.5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1 transition-all active:scale-95 cursor-pointer ${isAdded
                   ? 'bg-emerald-800 text-white shadow-sm'
                   : 'bg-[#016831] text-white hover:bg-[#014D24] shadow-xs'
                 }`}
@@ -353,12 +376,12 @@ export default function AddToCartButton({ product }) {
             >
               {isAdded ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-[#F59E0B]" />
+                  <Check className="w-4 h-4 text-[#F59E0B]" />
                   <span>যুক্ত ✓</span>
                 </>
               ) : (
                 <>
-                  <ShoppingBag className="w-3.5 h-3.5 text-[#F59E0B]" />
+                  <ShoppingBag className="w-4 h-4 text-[#F59E0B]" />
                   <span>কার্ট</span>
                 </>
               )}
@@ -367,10 +390,10 @@ export default function AddToCartButton({ product }) {
             <button
               type="button"
               onClick={handleBuyNow}
-              className="px-4 py-2.5 rounded-xl font-black text-xs flex items-center gap-1 bg-gradient-to-r from-amber-500 to-amber-600 active:scale-95 text-slate-950 shadow-md"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl font-black text-xs flex items-center gap-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 active:scale-95 text-slate-950 shadow-md cursor-pointer"
               aria-label="এখনই অর্ডার করুন"
             >
-              <Zap className="w-3.5 h-3.5 fill-current text-slate-950" />
+              <Zap className="w-4 h-4 fill-current text-slate-950" />
               <span>অর্ডার করুন</span>
             </button>
           </div>
