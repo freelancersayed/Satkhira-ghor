@@ -16,12 +16,23 @@ import HeroBannerEditModal from '@/components/home/HeroBannerEditModal';
 
 const SLIDE_INTERVAL_MS = 4500;
 
+const isUnoptimizedSrc = (src) => {
+  if (!src || typeof src !== 'string') return false;
+  return (
+    src.startsWith('data:') ||
+    src.startsWith('blob:') ||
+    /\.(svg|jfif|bmp|heic|heif)(\?.*)?$/i.test(src)
+  );
+};
+
 export default function HeroBanner({ initialHero = null }) {
   const { content, loaded, fetchContent } = useSiteContentStore();
   const hero = (loaded && content?.hero) ? content.hero : (initialHero || content?.hero || {});
 
   const [currentIdx, setCurrentIdx] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [failedSlides, setFailedSlides] = useState({});
+  const [sideFailed, setSideFailed] = useState(false);
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
 
@@ -187,11 +198,13 @@ export default function HeroBanner({ initialHero = null }) {
                     }`}
                   >
                     <Image
-                      src={slide.url}
+                      src={failedSlides[i] ? '/uploads/upload_1795353755877_oioatm.png' : slide.url}
                       alt={slide.label || `সাতক্ষীরা ঘর প্রধান ব্যানার ${i + 1}`}
                       fill
                       priority={i === 0}
                       fetchPriority={i === 0 ? 'high' : 'auto'}
+                      unoptimized={isUnoptimizedSrc(slide.url) || Boolean(failedSlides[i])}
+                      onError={() => setFailedSlides((prev) => ({ ...prev, [i]: true }))}
                       className="object-cover object-center w-full h-full select-none"
                       sizes="(max-width: 1024px) 100vw, 72vw"
                       quality={85}
@@ -288,11 +301,13 @@ export default function HeroBanner({ initialHero = null }) {
                 className="block w-full h-full relative"
               >
                 <Image
-                  src={sideBanner.url}
+                  src={sideFailed ? '/uploads/upload_1795353755877_oioatm.png' : sideBanner.url}
                   alt={sideBanner.label || 'সাতক্ষীরা ঘর স্পেশাল অফার'}
                   fill
                   priority
                   fetchPriority="high"
+                  unoptimized={isUnoptimizedSrc(sideBanner.url) || sideFailed}
+                  onError={() => setSideFailed(true)}
                   className="object-cover object-center w-full h-full select-none transition-transform duration-500 group-hover/side:scale-105"
                   sizes="(max-width: 1024px) 100vw, 28vw"
                   quality={85}

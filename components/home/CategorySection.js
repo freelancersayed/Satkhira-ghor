@@ -9,12 +9,22 @@ import AdminSectionEditModal from '@/components/common/AdminSectionEditModal';
 import CategoryEditModal from '@/components/home/CategoryEditModal';
 import CategoryGridSkeleton from '@/components/home/CategoryGridSkeleton';
 
+const isUnoptimizedSrc = (src) => {
+  if (!src || typeof src !== 'string') return false;
+  return (
+    src.startsWith('data:') ||
+    src.startsWith('blob:') ||
+    /\.(svg|jfif|bmp|heic|heif)(\?.*)?$/i.test(src)
+  );
+};
+
 export default function CategorySection({ initialCategories = [], initialCategoryCounts = {} }) {
   const { content } = useSiteContentStore();
   const catContent = content?.categorySection || {};
   const [liveCategories, setLiveCategories] = useState(initialCategories);
   const [categoryCounts, setCategoryCounts] = useState(initialCategoryCounts);
   const [failedCats, setFailedCats] = useState({});
+  const [catRetries, setCatRetries] = useState({});
   const [loading, setLoading] = useState(initialCategories.length === 0);
 
   useEffect(() => {
@@ -151,11 +161,22 @@ export default function CategorySection({ initialCategories = [], initialCategor
                   <div className="relative w-18 h-18 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-[#FAF8F5] mb-2 sm:mb-3 border border-[#E8E2D5]/70 group-hover:scale-105 transition-transform duration-300">
                     {cat.image && !failedCats[cat.id || cat.slug] ? (
                       <Image
+                        key={`${cat.id || cat.slug}-${catRetries[cat.id || cat.slug] || 0}`}
                         src={cat.image}
                         alt={cat.name}
                         fill
-                        unoptimized={Boolean(cat.image?.startsWith('data:'))}
-                        onError={() => setFailedCats((prev) => ({ ...prev, [cat.id || cat.slug]: true }))}
+                        unoptimized={isUnoptimizedSrc(cat.image)}
+                        onError={() => {
+                          const key = cat.id || cat.slug;
+                          const retries = catRetries[key] || 0;
+                          if (retries < 1) {
+                            setTimeout(() => {
+                              setCatRetries((prev) => ({ ...prev, [key]: retries + 1 }));
+                            }, 700);
+                          } else {
+                            setFailedCats((prev) => ({ ...prev, [key]: true }));
+                          }
+                        }}
                         className="object-cover"
                         sizes="(max-width: 640px) 120px, 150px"
                       />

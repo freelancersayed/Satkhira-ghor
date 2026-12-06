@@ -130,21 +130,17 @@ export async function POST(request) {
     }
 
     // B. Always persist to MongoDB Media collection for durability across Vercel serverless instances
-    try {
-      await dbConnect();
-      await Media.findOneAndUpdate(
-        { filename },
-        {
-          filename,
-          data: buffer,
-          contentType,
-          size: buffer.length,
-        },
-        { upsert: true, new: true }
-      );
-    } catch (dbErr) {
-      console.warn('Could not save to MongoDB Media:', dbErr.message);
-    }
+    await dbConnect();
+    await Media.findOneAndUpdate(
+      { filename },
+      {
+        filename,
+        data: buffer,
+        contentType,
+        size: buffer.length,
+      },
+      { upsert: true, returnDocument: 'after' }
+    );
 
     return NextResponse.json({
       success: true,

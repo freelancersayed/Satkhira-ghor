@@ -47,7 +47,7 @@ export default function CustomerAIAssistantWidget() {
         isSessionDismissed =
           sessionStorage.getItem('satkhiraghor_ai_bubble_dismissed') === 'true';
       }
-    } catch (e) {}
+    } catch (e) { }
 
     // Check first-time visitor status via localStorage
     let isFirstTime = false;
@@ -59,7 +59,7 @@ export default function CustomerAIAssistantWidget() {
           setIsFirstVisit(true);
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     let bubbleTimer;
 
@@ -81,7 +81,7 @@ export default function CustomerAIAssistantWidget() {
           setShowSpeechBubble(true);
           try {
             localStorage.setItem('satkhiraghor_ai_welcomed', 'true');
-          } catch (e) {}
+          } catch (e) { }
         }, 1200);
       }
     } else if (!isSessionDismissed) {
@@ -98,7 +98,7 @@ export default function CustomerAIAssistantWidget() {
         setBubbleQuickChips(['ফ্রি ডেলিভারি তথ্য', 'বিকাশ পেমেন্ট নিয়ম']);
       } else {
         setSpeechBubbleTitle('এআই শপিং সহকারী 🌿');
-        setSpeechBubbleText('খাঁটি মধু বা গাওয়া ঘি নির্বাচনে এআই পরামর্শ প্রয়োজন? যেকোনো প্রশ্ন করুন!');
+        setSpeechBubbleText('খাঁটি মধু বা যেকোন পন্য নির্বাচনে এআই পরামর্শ প্রয়োজন? যেকোনো প্রশ্ন করুন!');
         setBubbleChipQuery('ডায়াবেটিস ও সর্দি-কাশির জন্য সেরা মধু কোনটি?');
         setBubbleQuickChips(['🍯 সেরা মধু', '🧈 গাওয়া ঘি']);
       }
@@ -127,7 +127,7 @@ export default function CustomerAIAssistantWidget() {
         setShowSpeechBubble(false);
         try {
           sessionStorage.setItem('satkhiraghor_ai_bubble_dismissed', 'true');
-        } catch (e) {}
+        } catch (e) { }
       }
     };
 
@@ -148,7 +148,7 @@ export default function CustomerAIAssistantWidget() {
       setShowSpeechBubble(false);
       try {
         sessionStorage.setItem('satkhiraghor_ai_bubble_dismissed', 'true');
-      } catch (e) {}
+      } catch (e) { }
     }, dismissDuration);
 
     return () => {
@@ -177,7 +177,7 @@ export default function CustomerAIAssistantWidget() {
     setShowSpeechBubble(false);
     try {
       sessionStorage.setItem('satkhiraghor_ai_bubble_dismissed', 'true');
-    } catch (e) {}
+    } catch (e) { }
   };
 
   // Open chat with predefined prompt
@@ -207,9 +207,8 @@ export default function CustomerAIAssistantWidget() {
         ═══════════════════════════════════════════════════════════════════════
       */}
       <div
-        className={`fixed bottom-[74px] sm:bottom-6 ${
-          isLeft ? 'left-3 sm:left-6 items-start' : 'right-3 sm:right-6 items-end'
-        } z-40 flex flex-col pointer-events-none select-none`}
+        className={`fixed bottom-[74px] sm:bottom-6 ${isLeft ? 'left-3 sm:left-6 items-start' : 'right-3 sm:right-6 items-end'
+          } z-40 flex flex-col pointer-events-none select-none`}
       >
         {/* Floating Contextual / First-Time Speech Bubble with Smooth Fade/Slide */}
         {showSpeechBubble && !isChatOpen && (
@@ -269,9 +268,8 @@ export default function CustomerAIAssistantWidget() {
 
             {/* Bubble Tail pointing down to agent avatar */}
             <div
-              className={`absolute -bottom-1.5 ${
-                isLeft ? 'left-6' : 'right-6'
-              } w-3 h-3 bg-white/95 border-r border-b border-emerald-500/30 transform rotate-45`}
+              className={`absolute -bottom-1.5 ${isLeft ? 'left-6' : 'right-6'
+                } w-3 h-3 bg-white/95 border-r border-b border-emerald-500/30 transform rotate-45`}
             />
           </div>
         )}

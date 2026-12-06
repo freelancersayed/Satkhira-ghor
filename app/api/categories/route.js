@@ -172,9 +172,8 @@ export async function PUT(request) {
       return NextResponse.json({ message: 'ক্যাটাগরি খুঁজে পাওয়া যায়নি' }, { status: 404 });
     }
 
-    const cleanImg = image !== undefined ? await sanitizeBase64(image.trim(), `cat_${slug}`) : updated[index]?.image;
-
     const updated = [...currentCategories];
+    const cleanImg = image !== undefined ? await sanitizeBase64(image.trim(), `cat_${slug}`) : updated[index]?.image;
     updated[index] = {
       ...updated[index],
       name: name !== undefined ? name.trim() : updated[index].name,
