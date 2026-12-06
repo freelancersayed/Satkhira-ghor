@@ -1,37 +1,28 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import Product from '@/models/Product';
-import { deliveryConfig } from '@/lib/deliveryConfig';
 import { executeGeminiWithTools } from '@/lib/ai/geminiClient';
 import {
   storefrontToolDeclarations,
   executeStorefrontTool,
+  getLiveStoreContext,
 } from '@/lib/ai/storefrontTools';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 // ─────────────────────────────────────────────────────────────
-// Live Dynamic Product Cache (60s TTL for Real-time DB Sync)
+// Always Fetch Fresh Live Products from MongoDB (Zero Stale Cache)
 // ─────────────────────────────────────────────────────────────
-let cachedProducts = null;
-let lastCacheTime = 0;
-const CACHE_TTL_MS = 60 * 1000;
-
 async function getLiveProducts() {
-  const now = Date.now();
-  if (cachedProducts && now - lastCacheTime < CACHE_TTL_MS) {
-    return cachedProducts;
-  }
-
   try {
     await connectToDatabase();
-    const prods = await Product.find({ isDeleted: { $ne: true } })
-      .sort({ createdAt: -1 })
+    const prods = await Product.find({ isDeleted: { $ne: true }, status: { $ne: 'draft' } })
+      .sort({ displayOrder: 1, createdAt: -1 })
       .lean();
 
     if (prods && prods.length > 0) {
-      cachedProducts = prods.map((p) => ({
+      return prods.map((p) => ({
         id: p._id.toString(),
         name: p.name,
         slug: p.slug,
@@ -46,14 +37,12 @@ async function getLiveProducts() {
         badge: p.badge || (p.originalPrice > p.price ? 'বিশেষ ছাড়' : '১০০% খাঁটি'),
         isCombo: Boolean(p.isCombo || p.badge?.includes('কম্বো') || p.name?.includes('কম্বো')),
       }));
-      lastCacheTime = now;
-      return cachedProducts;
     }
   } catch (err) {
     console.error('Halum agent could not fetch live products:', err.message);
   }
 
-  return cachedProducts || [];
+  return [];
 }
 
 function formatProductCard(p) {
@@ -109,14 +98,18 @@ export async function POST(request) {
     const { message = '', context = {} } = body;
     const cleanMsg = (message || '').toLowerCase().trim();
 
-    // 1. Fetch Live Products from MongoDB
-    const liveProducts = await getLiveProducts();
+    // 1. Fetch Live Products & Live Store Settings from MongoDB
+    const [liveProducts, liveStore] = await Promise.all([
+      getLiveProducts(),
+      getLiveStoreContext(),
+    ]);
+    const liveDelivery = liveStore.delivery;
 
     // 2. Check if external LLM (Gemini API) is configured
     const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
     if (apiKey) {
       try {
-        const llmResult = await queryGeminiAgent(cleanMsg, apiKey, liveProducts);
+        const llmResult = await queryGeminiAgent(cleanMsg, apiKey, liveProducts, liveStore);
         if (llmResult) {
           return NextResponse.json(llmResult);
         }
@@ -289,7 +282,7 @@ export async function POST(request) {
       cleanMsg.includes('খরচ')
     ) {
       reply =
-        `হালুম! খুব সোজা ও সাশ্রয়ী নিয়ম: সারাদেশে ক্যাশ অন ডেলিভারিতে পণ্য পৌঁছানো হয়! 🚚 সাতক্ষীরার ভেতরে ডেলিভারি চার্জ মাত্র ৳${deliveryConfig.insideSatkhira || 70}, সাতক্ষীরার বাইরে অন্যান্য জেলায় ৳${deliveryConfig.outsideSatkhira || 120}। আর মোট অর্ডার ৳${deliveryConfig.freeDeliveryThreshold} বা তার বেশি হলে পুরো ডেলিভারি একদম ফ্রি!`;
+        `হালুম! খুব সোজা ও সাশ্রয়ী নিয়ম: সারাদেশে ক্যাশ অন ডেলিভারিতে পণ্য পৌঁছানো হয়! 🚚 সাতক্ষীরার ভেতরে ডেলিভারি চার্জ মাত্র ৳${liveDelivery.insideSatkhira}, সাতক্ষীরার বাইরে অন্যান্য জেলায় ৳${liveDelivery.outsideSatkhira}। আর মোট অর্ডার ৳${liveDelivery.freeDeliveryThreshold} বা তার বেশি হলে পুরো ডেলিভারি একদম ফ্রি!`;
       recommendedProducts = getCombosOrOffers(liveProducts, 2);
       quickReplies = ['স্পেশাল কম্বো দেখতে চাই', 'অর্ডার করতে চাই', 'হেল্পলাইন নম্বর দাও'];
       characterState = 'talking';
@@ -323,7 +316,7 @@ export async function POST(request) {
       cleanMsg.includes('whatsapp')
     ) {
       reply =
-        `হালুম! আমাদের কাস্টমার কেয়ারে সরাসরি কথা বলতে পারেন: ${deliveryConfig.supportPhone} নম্বরে। অথবা WhatsApp (${deliveryConfig.supportPhoneRaw}) নম্বরে যেকোনো সময় মেসেজ দিলে আমাদের প্রতিনিধি সার্বক্ষণিক সাহায্য করবেন!`;
+        `হালুম! আমাদের কাস্টমার কেয়ারে সরাসরি কথা বলতে পারেন: ${liveDelivery.supportPhone} নম্বরে (ঠিকানা: ${liveDelivery.storeAddress})। অথবা WhatsApp (${liveDelivery.supportPhoneRaw}) নম্বরে ${liveDelivery.supportTime} মেসেজ দিলে আমাদের প্রতিনিধি সাহায্য করবেন!`;
       quickReplies = ['হটলাইনে কল দিন', 'WhatsApp-এ কথা বলব', 'পণ্য দেখতে চাই'];
       characterState = 'talking';
     }
@@ -372,21 +365,20 @@ export async function POST(request) {
 // ─────────────────────────────────────────────────────────────
 // Gemini LLM Wrapper with Autonomous Database Tool Calling
 // ─────────────────────────────────────────────────────────────
-async function queryGeminiAgent(userPrompt, apiKey, liveProducts = []) {
+async function queryGeminiAgent(userPrompt, apiKey, liveProducts = [], liveStore = null) {
+  const d = liveStore?.delivery || {};
   const systemInstruction = `You are "সাতক্ষীরা ঘর এআই শপিং গাইড" (Satkhira Ghor AI Shopping Consultant & Assistant) for satkhiraghor.com.
 You live and represent Satkhira & Sundarbans natural organic foods.
 Your tone is warm, polite, enthusiastic, and authentic in pure Bengali (বাংলা).
-Store Highlights:
-- সুন্দরবনের প্রাকৃতিক কাঁচা মধু (খলিশা, কেওড়া)
-- ঐতিহ্যবাহী বিলোনা গাওয়া ঘি
-- কাঠের ঘানি ভাঙা সরিষার তেল ও কালোজিরা তেল
-- ফ্রি ডেলিভারি ৳${deliveryConfig.freeDeliveryThreshold}+ অর্ডারে সারা দেশে।
-- ডেলিভারি চার্জ: সাতক্ষীরার ভেতরে ৳${deliveryConfig.insideSatkhira || 70}, সাতক্ষীরার বাইরে ৳${deliveryConfig.outsideSatkhira || 120}।
-- ক্যাশ অন ডেলিভারি, বিকাশ ও নগদ অনলাইন পেমেন্ট সুবিধা।
+Current Live Store Data:
+- ফ্রি ডেলিভারি ৳${d.freeDeliveryThreshold ?? 1499}+ অর্ডারে সারা দেশে।
+- ডেলিভারি চার্জ: সাতক্ষীরার ভেতরে ৳${d.insideSatkhira ?? 70}, সাতক্ষীরার বাইরে ৳${d.outsideSatkhira ?? 120}।
+- হেল্পলাইন ও WhatsApp: ${d.supportPhone || '01320-761176'} (${d.storeAddress || 'শ্যামনগর রোড, সাতক্ষীরা সদর'})।
+- ক্যাশ অন ডেলিভারি, বিকাশ (${d.bkashNumber || '01320-761176'}) ও নগদ (${d.nagadNumber || '01320-761176'}) সুবিধা।
 
 Instructions:
-1. Always use available tools ("search_catalog", "track_customer_order", "get_store_policy_and_delivery") when the customer asks about products, stock, prices, or orders.
-2. Ground your answers in real database information. Keep responses concise, helpful, and under 3-4 sentences.`;
+1. Always use available tools ("search_catalog", "track_customer_order", "get_store_policy_and_delivery") when the customer asks about products, stock, prices, delivery offers, coupons, or orders.
+2. Ground your answers strictly in live database information. Keep responses concise, helpful, and under 3-4 sentences.`;
 
   const result = await executeGeminiWithTools({
     systemInstruction,

@@ -164,12 +164,12 @@ export async function GET(request) {
     const key = searchParams.get('key');
     const cacheKey = `site_content_${key || 'all'}`;
 
-    // Fast In-Memory RAM Cache (< 1ms)
+    // Fast In-Memory RAM Cache (< 1ms), invalidated immediately on PUT
     const cached = getCachedData(cacheKey);
     if (cached) {
       return NextResponse.json(cached, {
         headers: {
-          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
+          'Cache-Control': 'no-store, max-age=0',
           'X-Cache': 'HIT',
         },
       });
@@ -185,7 +185,7 @@ export async function GET(request) {
       setCachedData(cacheKey, payload, 60);
       return NextResponse.json(payload, {
         headers: {
-          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
+          'Cache-Control': 'no-store, max-age=0',
           'X-Cache': 'MISS',
         },
       });
@@ -209,7 +209,7 @@ export async function GET(request) {
 
     return NextResponse.json(payload, {
       headers: {
-        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
+        'Cache-Control': 'no-store, max-age=0',
         'X-Cache': 'MISS',
       },
     });

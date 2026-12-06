@@ -115,7 +115,8 @@ function hasAny(text, list) {
   });
 }
 
-export function matchLocalHalumIntent(message = '', context = {}, dynamicCatalog = []) {
+export function matchLocalHalumIntent(message = '', context = {}, dynamicCatalog = [], liveConfig = null) {
+  const cfg = liveConfig || deliveryConfig;
   if (Array.isArray(dynamicCatalog) && dynamicCatalog.length > 0) {
     currentLiveCatalog = dynamicCatalog;
   }
@@ -724,7 +725,7 @@ export function matchLocalHalumIntent(message = '', context = {}, dynamicCatalog
     ])
   ) {
     return {
-      reply: `পাইকারি অর্ডার, রিসেলার বা কর্পোরেট গিফট প্যাকের জন্য বিশেষ মূল্য ছাড় রয়েছে! সরাসরি আমাদের হেল্পলাইন ${deliveryConfig.supportPhone}-এ কল বা হোয়াটসঅ্যাপ করুন। 🤝🎁`,
+      reply: `পাইকারি অর্ডার, রিসেলার বা কর্পোরেট গিফট প্যাকের জন্য বিশেষ মূল্য ছাড় রয়েছে! সরাসরি আমাদের হেল্পলাইন ${cfg.supportPhone}-এ কল বা হোয়াটসঅ্যাপ করুন। 🤝🎁`,
       characterState: 'happy',
       quickReplies: ['🎁 মেগা কম্বো প্যাক', '📞 হেল্পলাইন নম্বর', '🚚 ডেলিভারি চার্জ'],
     };
@@ -850,7 +851,7 @@ export function matchLocalHalumIntent(message = '', context = {}, dynamicCatalog
     ])
   ) {
     return {
-      reply: `সাতক্ষীরার ভেতরে মাত্র ৳৭০ এবং সাতক্ষীরার বাইরে সারাদেশে ৳১২০ চার্জে ক্যাশ অন ডেলিভারি পাবেন! আর মাত্র ৳${deliveryConfig.freeDeliveryThreshold} টাকার পণ্য নিলেই ডেলিভারি চার্জ একদম ফ্রি! 🚚💨`,
+      reply: `সাতক্ষীরার ভেতরে মাত্র ৳${cfg.insideSatkhira} এবং সাতক্ষীরার বাইরে সারাদেশে ৳${cfg.outsideSatkhira} চার্জে ক্যাশ অন ডেলিভারি পাবেন! আর মাত্র ৳${cfg.freeDeliveryThreshold} টাকার পণ্য নিলেই ডেলিভারি চার্জ একদম ফ্রি! 🚚💨`,
       characterState: 'happy',
       quickReplies: ['🎁 মেগা কম্বো নিলে ফ্রি', '🛒 আমার কার্ট দেখাও', '🍯 মধু দেখতে চাই'],
     };
@@ -1012,7 +1013,7 @@ export function matchLocalHalumIntent(message = '', context = {}, dynamicCatalog
     ])
   ) {
     return {
-      reply: `আমাদের সরাসরি হেল্পলাইন: ${deliveryConfig.supportPhone} (ঠিকানা: শ্যামনগর রোড, সাতক্ষীরা সদর)। সকাল ৯টা থেকে রাত ১০টা পর্যন্ত কল বা হোয়াটসঅ্যাপে কথা বলতে পারেন! 📞`,
+      reply: `আমাদের সরাসরি হেল্পলাইন: ${cfg.supportPhone} (ঠিকানা: ${cfg.storeAddress || 'শ্যামনগর রোড, সাতক্ষীরা সদর'})। ${cfg.supportTime || 'সকাল ৯টা থেকে রাত ১০টা পর্যন্ত'} কল বা হোয়াটসঅ্যাপে কথা বলতে পারেন! 📞`,
       characterState: 'saluting',
       isFallback: true,
       quickReplies: ['📦 অর্ডার ট্র্যাক করব', '🍯 খাঁটি মধু দেখাও', '🎁 কম্বো অফার'],

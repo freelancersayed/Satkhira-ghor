@@ -20,10 +20,11 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
+import { useSiteContentStore } from '@/store/siteContentStore';
 import { products } from '@/data/products';
 import { getHalumProductKnowledge } from './halumKnowledge';
 import { matchLocalHalumIntent } from './halumLocalMatcher';
-import { deliveryConfig } from '@/lib/deliveryConfig';
+import { deliveryConfig, getMergedDeliveryConfig } from '@/lib/deliveryConfig';
 
 export default function HalumChatWindow({
   isOpen,
@@ -54,6 +55,15 @@ export default function HalumChatWindow({
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+
+  const { content, fetchContent } = useSiteContentStore();
+  const activeConfig = getMergedDeliveryConfig(content?.settings);
+
+  useEffect(() => {
+    if (isOpen && fetchContent) {
+      fetchContent(true);
+    }
+  }, [isOpen, fetchContent]);
 
   const addItem = useCartStore((state) => state.addItem);
   const openCart = useCartStore((state) => state.openCart);
@@ -158,7 +168,7 @@ export default function HalumChatWindow({
       const errMsg = {
         id: `halum-track-err-${Date.now()}`,
         sender: 'halum',
-        text: `একটু নেটওয়ার্ক জ্যাম! সরাসরি কথা বলতে ${deliveryConfig.supportPhone} নম্বরে কল বা হোয়াটসঅ্যাপ করুন 🐯`,
+        text: `একটু নেটওয়ার্ক জ্যাম! সরাসরি কথা বলতে ${activeConfig.supportPhone} নম্বরে কল বা হোয়াটসঅ্যাপ করুন 🐯`,
         isFallback: true,
         characterState: 'thinking',
         quickReplies: ['নতুন অর্ডার করব', 'মধুর দাম কত?'],
@@ -224,7 +234,7 @@ export default function HalumChatWindow({
           text: isGift
             ? 'উপহারের জন্য সুন্দরবনের খাঁটি খাবার সবসময় সেরা ও আভিজাত্যের প্রতীক! 🎁 এবার বলুন আপনার আনুমানিক বাজেট কেমন?'
             : 'পরিবারের সবার পুষ্টি ও সুস্বাস্থ্যের জন্য খাঁটি খাবার অতুলনীয়! 🍯 এবার বলুন আপনার আনুমানিক বাজেট কেমন?',
-          quickReplies: ['💵 ৳১,০০০ এর মধ্যে', '👑 ৳১,৫০০+ মেগা কম্বো ও ফ্রি ডেলিভারি'],
+          quickReplies: ['💵 ৳১,০০০ এর মধ্যে', `👑 ৳${activeConfig.freeDeliveryThreshold}+ মেগা কম্বো ও ফ্রি ডেলিভারি`],
           characterState: 'thinking',
           timestamp: new Date(),
         };
@@ -266,7 +276,7 @@ export default function HalumChatWindow({
         const botMsg = {
           id: `quiz-res-1500-${Date.now()}`,
           sender: 'halum',
-          text: 'অসাধারণ সিদ্ধান্ত! ৳১,৫০০-র বেশি অর্ডার করলে সারা দেশে হোম ডেলিভারি একদম ফ্রি! আমাদের মেগা ফ্যামিলি কম্বো ও বিলোনা গাওয়া ঘি আপনার জন্য সেরা 🎁🚚',
+          text: `অসাধারণ সিদ্ধান্ত! ৳${activeConfig.freeDeliveryThreshold}-র বেশি অর্ডার করলে সারা দেশে হোম ডেলিভারি একদম ফ্রি! আমাদের মেগা ফ্যামিলি কম্বো ও বিলোনা গাওয়া ঘি আপনার জন্য সেরা 🎁🚚`,
           products: [combo, ghee].filter(Boolean),
           quickReplies: ['👉 এখনই অর্ডার করব', '🚚 ডেলিভারি কতদিনে পাব?', '🎯 আবার কুইজ দিন'],
           characterState: 'happy',
@@ -280,7 +290,7 @@ export default function HalumChatWindow({
     }
 
     // 2. Check Local Intent Engine First (0ms Response Time)
-    const localMatch = matchLocalHalumIntent(text, { pathname }, catalogProducts);
+    const localMatch = matchLocalHalumIntent(text, { pathname }, catalogProducts, activeConfig);
 
     if (localMatch) {
       // Intent: Direct Phone/ID Tracking Query
@@ -366,7 +376,7 @@ export default function HalumChatWindow({
         {
           id: `halum-fallback-${Date.now()}`,
           sender: 'halum',
-          text: `একটু নেটওয়ার্ক জ্যাম! সরাসরি কথা বলতে ${deliveryConfig.supportPhone} নম্বরে কল বা হোয়াটসঅ্যাপ করুন 🐯`,
+          text: `একটু নেটওয়ার্ক জ্যাম! সরাসরি কথা বলতে ${activeConfig.supportPhone} নম্বরে কল বা হোয়াটসঅ্যাপ করুন 🐯`,
           isFallback: true,
           quickReplies: ['মধু দেখতে চাই', 'গাওয়া ঘি দেখতে চাই'],
           timestamp: new Date(),
@@ -391,7 +401,7 @@ export default function HalumChatWindow({
           sender: 'halum',
           text: "বাহ! দারুণ চয়েস 🐾 এই খাবার পেটে গেলে বাঘের মতো শক্তি পাবেন! এখন ঝটপট নিচের 'Order Now' বাটনটায় একটা থাবা বসান আর অর্ডার কনফার্ম করুন!",
           action: { type: 'order_now', label: 'থাবা বসান (Order Now)' },
-          quickReplies: [`🚚 ফ্রি ডেলিভারি (৳${deliveryConfig.freeDeliveryThreshold}+)`, 'ক্যাশ অন ডেলিভারি আছে?'],
+          quickReplies: [`🚚 ফ্রি ডেলিভারি (৳${activeConfig.freeDeliveryThreshold}+)`, 'ক্যাশ অন ডেলিভারি আছে?'],
           timestamp: new Date(),
         },
       ]);
@@ -452,7 +462,7 @@ export default function HalumChatWindow({
           <div className="flex items-center gap-1">
             {/* 1-Tap WhatsApp Handoff (Requirement 4) */}
             <a
-              href={deliveryConfig.supportWhatsApp}
+              href={activeConfig.supportWhatsApp}
               target="_blank"
               rel="noopener noreferrer"
               className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white shadow-xs transition-all active:scale-95"
@@ -608,14 +618,14 @@ export default function HalumChatWindow({
               {msg.isFallback && (
                 <div className="mt-3 pt-2 border-t border-amber-200 grid grid-cols-2 gap-2">
                   <a
-                    href={`tel:${deliveryConfig.supportPhoneRaw}`}
+                    href={`tel:${activeConfig.supportPhoneRaw}`}
                     className="min-h-[44px] p-2 rounded-xl bg-[#016831] text-white text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-xs hover:bg-[#02833E] active:scale-95 transition-all"
                   >
                     <Phone className="w-3.5 h-3.5 text-amber-300" />
                     <span>কল করুন</span>
                   </a>
                   <a
-                    href={deliveryConfig.supportWhatsApp}
+                    href={activeConfig.supportWhatsApp}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="min-h-[44px] p-2 rounded-xl bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-xs hover:bg-emerald-700 active:scale-95 transition-all"

@@ -35,11 +35,18 @@ export default function CustomerAIChatWindow({
   initialQuery = null,
   position = 'bottom-right',
 }) {
-  const { content } = useSiteContentStore();
+  const { content, fetchContent } = useSiteContentStore();
   const activeConfig = useMemo(
     () => getMergedDeliveryConfig(content?.settings),
     [content?.settings]
   );
+
+  // Refresh live settings whenever chat opens so fallback UI stays synchronized with Admin updates
+  useEffect(() => {
+    if (isOpen && fetchContent) {
+      fetchContent(true);
+    }
+  }, [isOpen, fetchContent]);
 
   // Draggable positioning state
   const [dragPos, setDragPos] = useState(null);

@@ -138,7 +138,7 @@ export const useSiteContentStore = create((set, get) => ({
     if (get().loading) return;
     try {
       set({ loading: true });
-      const res = await fetch('/api/site-content');
+      const res = await fetch('/api/site-content', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         if (data.content) {

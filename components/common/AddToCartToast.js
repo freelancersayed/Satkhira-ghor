@@ -46,9 +46,9 @@ export default function AddToCartToast() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-3 sm:top-5 left-1/2 -translate-x-1/2 z-[99999] w-[94vw] max-w-md pointer-events-auto animate-slideDown"
+      className="fixed top-3 sm:top-5 inset-x-3 sm:inset-x-0 mx-auto z-[99999] max-w-md pointer-events-auto animate-slideDown"
     >
-      <div className="bg-white/98 backdrop-blur-md rounded-2xl p-3 sm:p-3.5 shadow-[0_12px_40px_rgba(1,104,49,0.22)] border border-[#016831]/25 border-l-4 border-l-[#016831] flex items-center gap-3">
+      <div className="bg-white/98 backdrop-blur-md rounded-2xl p-3 sm:p-3.5 shadow-[0_12px_40px_rgba(1,104,49,0.22)] border border-[#016831]/25 border-l-4 border-l-[#016831] flex items-center gap-2.5 sm:gap-3 w-full">
         {/* Product Thumbnail with Success Badge */}
         <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden bg-stone-100 flex-shrink-0 border border-stone-200">
           {lastAddedItem.image ? (
@@ -92,11 +92,11 @@ export default function AddToCartToast() {
         </div>
 
         {/* Actions: View Cart button & Close */}
-        <div className="flex items-center gap-1.5 flex-shrink-0">
+        <div className="flex items-center gap-1 flex-shrink-0">
           <button
             type="button"
             onClick={handleViewCart}
-            className="px-3 py-2 rounded-xl bg-[#016831] hover:bg-[#02833E] active:scale-95 text-white text-xs font-bold shadow-xs transition-all flex items-center gap-1"
+            className="min-h-[40px] px-3 py-2 rounded-xl bg-[#016831] hover:bg-[#02833E] active:scale-95 text-white text-xs font-bold shadow-xs transition-all flex items-center gap-1"
           >
             <span>কার্ট</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -105,7 +105,7 @@ export default function AddToCartToast() {
           <button
             type="button"
             onClick={hideToast}
-            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors"
+            className="min-w-[36px] min-h-[36px] p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors flex items-center justify-center"
             aria-label="বিজ্ঞপ্তি বন্ধ করুন"
           >
             <X className="w-4 h-4" />

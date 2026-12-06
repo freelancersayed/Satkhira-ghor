@@ -184,11 +184,11 @@ html {
 
 @keyframes slideDown {
   from {
-    transform: translate(-50%, -100%);
+    transform: translateY(-16px);
     opacity: 0;
   }
   to {
-    transform: translate(-50%, 0);
+    transform: translateY(0);
     opacity: 1;
   }
 }

@@ -3,26 +3,50 @@ import { executeGeminiWithTools } from '@/lib/ai/geminiClient';
 import {
   storefrontToolDeclarations,
   executeStorefrontTool,
+  getLiveStoreContext,
 } from '@/lib/ai/storefrontTools';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-const STOREFRONT_SYSTEM_INSTRUCTION = `You are "সাতক্ষীরা ঘর এআই শপিং অ্যাসিস্ট্যান্ট" (Satkhira Ghor AI Shopping Consultant), the official digital shopping assistant for satkhiraghor.com.
+function buildStorefrontSystemInstruction(live) {
+  const d = live.delivery;
+  const couponsSummary =
+    live.activeCoupons && live.activeCoupons.length > 0
+      ? live.activeCoupons
+          .map(
+            (c) =>
+              `${c.code} (${c.discountType === 'percent' ? `${c.discountValue}%` : `৳${c.discountValue}`} ছাড়, সর্বনিম্ন অর্ডার ৳${c.minOrderAmount})`
+          )
+          .join('; ')
+      : 'বর্তমানে কোনো সক্রিয় প্রোমো কুপন নেই';
+
+  const flashSummary = live.flashSale?.active
+    ? `সক্রিয় (${live.flashSale.title}${live.flashSale.badgeText ? ` - ${live.flashSale.badgeText}` : ''})`
+    : 'বর্তমানে কোনো ফ্ল্যাশ সেল চালু নেই';
+
+  return `You are "সাতক্ষীরা ঘর এআই শপিং অ্যাসিস্ট্যান্ট" (Satkhira Ghor AI Shopping Consultant), the official digital shopping assistant for satkhiraghor.com.
 Satkhira Ghor is Bangladesh's most trusted brand for 100% natural, raw, and authentic organic foods sourced from the Sundarbans and Satkhira coastal region.
-Key Products:
-- সুন্দরবনের প্রাকৃতিক খাঁটি মধু (কাঁচা খলিশা মধু, কেওড়া মধু, বাইন মধু)
-- ঐতিহ্যবাহী গাওয়া ঘি (মাটির হাঁড়িতে বিলোনা পদ্ধতিতে তৈরি)
-- কাঠের ঘানি ভাঙা খাঁটি সরিষার তেল ও কালোজিরা তেল
-- অর্গানিক মসলা ও সুপারফুড
+
+CURRENT LIVE STORE DATA (Authoritative real-time database values — ALWAYS use these exact numbers):
+- Free Delivery Threshold (ফ্রি ডেলিভারি সীমা): ৳${d.freeDeliveryThreshold} বা তার বেশি টাকার অর্ডারে সারা দেশে সম্পূর্ণ ফ্রি ডেলিভারি।
+- Delivery Charges: সাতক্ষীরার ভেতরে ৳${d.insideSatkhira} (২৪ ঘণ্টায়), সাতক্ষীরার বাইরে সারা দেশে ৳${d.outsideSatkhira} (২-৩ দিনে)।
+- Notice / Banner Offer: ${d.topNotice || `৳${d.freeDeliveryThreshold} টাকার অর্ডারে ফ্রি ডেলিভারি`}
+- Payment Methods: ক্যাশ অন ডেলিভারি (COD), বিকাশ (${d.bkashType}: ${d.bkashNumber}), নগদ (${d.nagadType}: ${d.nagadNumber})।
+- Active Coupons: ${couponsSummary}
+- Flash Sale Status: ${flashSummary}
+- Helpline / WhatsApp: ${d.supportPhone} (${d.supportTime})
+- Store Address: ${d.storeAddress}
+- Email: ${d.supportEmail}
 
 Behavior & Rules:
 1. Speak in pure, polite, warm, and helpful Bengali (বাংলা).
-2. When a customer asks about products, prices, stock, health benefits, or order status, ALWAYS use your tools ("search_catalog", "track_customer_order", "get_store_policy_and_delivery") to get real-time authoritative data from MongoDB. Never invent product prices or order tracking status.
-3. Recommend suitable organic products based on health inquiries (e.g. cold/cough, immunity, acidity, digestion, skincare).
-4. Store Policy: Free delivery on orders ৳2000+, Cash on Delivery (COD) all over Bangladesh, bKash & Nagad available.
-5. Keep your final message friendly, engaging, and under 3-4 sentences so customers can easily read on mobile.
+2. Store settings, free delivery thresholds, prices, stock, and offers can be updated by the Admin at any time. NEVER repeat outdated numbers from earlier conversation turns if they differ from the CURRENT LIVE STORE DATA above or tool outputs!
+3. When a customer asks about products, prices, stock, health benefits, delivery offers, coupons, or order status, ALWAYS call your tools ("search_catalog", "track_customer_order", "get_store_policy_and_delivery") to get real-time authoritative data from MongoDB.
+4. Recommend suitable organic products based on health inquiries (e.g. cold/cough, immunity, acidity, digestion, skincare).
+5. Keep your final message friendly, engaging, accurate, and under 3-4 sentences so customers can easily read on mobile.
 6. Do NOT mention internal code, database names, or technical API terms.`;
+}
 
 export async function POST(request) {
   try {
@@ -37,6 +61,9 @@ export async function POST(request) {
       );
     }
 
+    const liveContext = await getLiveStoreContext();
+    const dynamicInstruction = buildStorefrontSystemInstruction(liveContext);
+
     // Include path context if available
     let enrichedPrompt = userPrompt;
     if (context.pathname && context.pathname.startsWith('/products/')) {
@@ -45,9 +72,9 @@ export async function POST(request) {
     }
 
     const result = await executeGeminiWithTools({
-      systemInstruction: STOREFRONT_SYSTEM_INSTRUCTION,
+      systemInstruction: dynamicInstruction,
       userMessage: enrichedPrompt,
-      history: history.slice(-6), // Keep recent turns
+      history: history.slice(-6),
       tools: storefrontToolDeclarations,
       toolDispatcher: executeStorefrontTool,
       maxTurns: 3,
@@ -68,30 +95,42 @@ export async function POST(request) {
       }
     }
 
-    // Default suggested quick replies
+    // Default suggested quick replies with live threshold
     const quickReplies = [
       '🍯 খাঁটি মধু দেখান',
       '🧈 গাওয়া ঘি এর দাম',
       '📦 অর্ডার ট্র্যাক করব',
-      '🚚 ফ্রি ডেলিভারি অফার',
+      `🚚 ফ্রি ডেলিভারি (৳${liveContext.delivery.freeDeliveryThreshold}+)`,
     ];
 
-    return NextResponse.json({
-      success: true,
-      reply: result.text,
-      products: productsForCards.slice(0, 4),
-      orders: ordersForCards.slice(0, 2),
-      quickReplies,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        reply: result.text,
+        products: productsForCards.slice(0, 4),
+        orders: ordersForCards.slice(0, 2),
+        quickReplies,
+      },
+      {
+        headers: {
+          'Cache-Control': 'no-store, max-age=0',
+        },
+      }
+    );
   } catch (error) {
     console.error('Storefront AI Agent Error:', error);
 
-    // Graceful fallback
+    // Graceful fallback using live settings if reachable
+    let fallbackPhone = '01320-761176';
+    try {
+      const live = await getLiveStoreContext();
+      fallbackPhone = live.delivery.supportPhone || fallbackPhone;
+    } catch (e) {}
+
     return NextResponse.json(
       {
         success: false,
-        reply:
-          'সালামু আলাইকুম! আমাদের এআই সহকারী মুহূর্তে সার্ভার সংযোগ পুনর্গঠন করছে। সুন্দরবনের খাঁটি মধু ও গাওয়া ঘি দেখতে নিচে বাটনে ট্যাপ করুন অথবা আমাদের হটলাইনে কল দিন।',
+        reply: `সালামু আলাইকুম! আমাদের এআই সহকারী মুহূর্তে সার্ভার সংযোগ পুনর্গঠন করছে। সুন্দরবনের খাঁটি মধু ও গাওয়া ঘি দেখতে নিচে বাটনে ট্যাপ করুন অথবা হেল্পলাইন ${fallbackPhone}-এ কল দিন।`,
         products: [],
         quickReplies: ['🍯 খাঁটি মধু', '🧈 গাওয়া ঘি', '📞 হেল্পলাইন'],
         error: error.message || 'Unknown error',
