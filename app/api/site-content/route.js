@@ -249,6 +249,14 @@ export async function PUT(request) {
       { upsert: true, new: true }
     );
 
+    // Sync topNotice to hero section when settings.topNotice updates
+    if (key === 'settings' && typeof cleanData.topNotice === 'string') {
+      await SiteContent.findOneAndUpdate(
+        { key: 'hero' },
+        { $set: { 'data.topNotice': cleanData.topNotice } }
+      ).catch(() => {});
+    }
+
     invalidateCache('site_content');
 
     if (key === 'theme') {

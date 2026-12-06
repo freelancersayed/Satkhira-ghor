@@ -104,10 +104,17 @@ export default function AdminSettingsView({ showNotification }) {
   }, [content?.settings]);
 
   const handleChange = (field, value) => {
-    setFormState((prev) => ({
-      ...prev,
-      [field]: value,
-    }));
+    setFormState((prev) => {
+      const next = { ...prev, [field]: value };
+      // Keep topNotice free-delivery amount synced if it follows the "টাকার অর্ডারে" pattern
+      if (field === 'freeDeliveryThreshold' && value !== '' && !isNaN(Number(value))) {
+        const formattedBn = toBanglaNum(Number(value).toLocaleString('en-US'));
+        if (typeof prev.topNotice === 'string' && /[\d০-৯,]+\s*টাকার অর্ডারে/.test(prev.topNotice)) {
+          next.topNotice = prev.topNotice.replace(/[\d০-৯,]+\s*টাকার অর্ডারে/, `${formattedBn} টাকার অর্ডারে`);
+        }
+      }
+      return next;
+    });
   };
 
   const handleCopy = (text, key) => {

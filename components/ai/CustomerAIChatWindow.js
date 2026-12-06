@@ -371,7 +371,19 @@ export default function CustomerAIChatWindow({
                   )}
                 </div>
 
-                <div className="whitespace-pre-line font-medium">{m.text}</div>
+                <div className="whitespace-pre-line font-medium">
+                  {String(m.text || '')
+                    .split(/(\*\*[^*]+\*\*)/g)
+                    .map((part, idx) =>
+                      part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
+                        <strong key={idx} className="font-extrabold">
+                          {part.slice(2, -2)}
+                        </strong>
+                      ) : (
+                        part
+                      )
+                    )}
+                </div>
 
                 {/* ── Interactive Live Product Cards ── */}
                 {Array.isArray(m.products) && m.products.length > 0 && (
