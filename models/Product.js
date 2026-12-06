@@ -170,6 +170,11 @@ const ProductSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    displayOrder: {
+      type: Number,
+      default: 100000,
+      index: true,
+    },
     isDeleted: {
       type: Boolean,
       default: false,
@@ -227,6 +232,7 @@ const ProductSchema = new mongoose.Schema(
   }
 );
 
+ProductSchema.index({ isDeleted: 1, displayOrder: 1, createdAt: -1 });
 ProductSchema.index({ isDeleted: 1, createdAt: -1 });
 ProductSchema.index({ isDeleted: 1, category: 1 });
 

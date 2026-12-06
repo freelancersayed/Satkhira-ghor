@@ -77,6 +77,10 @@ export async function PUT(request, { params }) {
             ? (body.originalPrice && Number(body.originalPrice) > 0 ? Number(body.originalPrice) : null)
             : undefined,
         stock: body.stock !== undefined ? Number(body.stock) : undefined,
+        displayOrder:
+          body.displayOrder !== undefined && body.displayOrder !== '' && !isNaN(Number(body.displayOrder))
+            ? Number(body.displayOrder)
+            : undefined,
       },
       { new: true, runValidators: true }
     );

@@ -59,6 +59,11 @@ import {
   Image as ImageIcon,
   CheckSquare,
   Square,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpToLine,
+  ArrowDownToLine,
+  GripVertical,
 } from 'lucide-react';
 
 import { useAuthStore } from '@/store/authStore';
@@ -149,6 +154,7 @@ export default function AdminDashboardPage() {
     sku: '',
     weight: '',
     status: 'active',
+    displayOrder: '',
     seoTitle: '',
     seoDescription: '',
     imageAlt: '',
@@ -184,6 +190,10 @@ export default function AdminDashboardPage() {
   const [bulkStockInput, setBulkStockInput] = useState('');
   const [showBulkCatPrompt, setShowBulkCatPrompt] = useState(false);
   const [bulkCatInput, setBulkCatInput] = useState('');
+  const [reorderingProducts, setReorderingProducts] = useState(false);
+  const [draggedProdId, setDraggedProdId] = useState(null);
+  const [dragOverProdId, setDragOverProdId] = useState(null);
+  const [serialDrafts, setSerialDrafts] = useState({});
 
   const [productFormData, setProductFormData] = useState(initialProductFormState);
   const [productModalTab, setProductModalTab] = useState('basic'); // 'basic' | 'details' | 'benefits'
@@ -564,6 +574,102 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // Persist custom product display order to database
+  const persistProductOrder = async (nextList) => {
+    const normalized = nextList.map((p, idx) => ({ ...p, displayOrder: idx + 1 }));
+    setProducts(normalized);
+    setSerialDrafts({});
+
+    try {
+      setReorderingProducts(true);
+      const orderedIds = normalized.map((p) => p._id || p.id).filter(Boolean);
+      const res = await fetch('/api/products/reorder', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderedIds }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || 'সিরিয়াল সংরক্ষণ করা যায়নি');
+      }
+      showNotification(data.message || 'পণ্যের সিরিয়াল আপডেট হয়েছে!', 'success');
+    } catch (err) {
+      showNotification(err.message, 'error');
+      fetchProducts();
+    } finally {
+      setReorderingProducts(false);
+    }
+  };
+
+  const handleMoveProduct = (prodId, direction) => {
+    if (!isManagerOrAdmin || reorderingProducts) return;
+    const currentIdx = products.findIndex((p) => (p._id || p.id) === prodId);
+    if (currentIdx === -1) return;
+
+    const nextList = [...products];
+    const [moved] = nextList.splice(currentIdx, 1);
+
+    if (direction === 'top') {
+      nextList.unshift(moved);
+    } else if (direction === 'bottom') {
+      nextList.push(moved);
+    } else if (direction === 'up') {
+      const fIdx = filteredProducts.findIndex((p) => (p._id || p.id) === prodId);
+      if (fIdx <= 0) return;
+      const prevFilteredId = filteredProducts[fIdx - 1]._id || filteredProducts[fIdx - 1].id;
+      const targetIdx = nextList.findIndex((p) => (p._id || p.id) === prevFilteredId);
+      nextList.splice(Math.max(0, targetIdx), 0, moved);
+    } else if (direction === 'down') {
+      const fIdx = filteredProducts.findIndex((p) => (p._id || p.id) === prodId);
+      if (fIdx === -1 || fIdx >= filteredProducts.length - 1) return;
+      const nextFilteredId = filteredProducts[fIdx + 1]._id || filteredProducts[fIdx + 1].id;
+      const targetIdx = nextList.findIndex((p) => (p._id || p.id) === nextFilteredId);
+      nextList.splice(targetIdx + 1, 0, moved);
+    }
+
+    persistProductOrder(nextList);
+  };
+
+  const handleJumpToPosition = (prodId, targetRank) => {
+    if (!isManagerOrAdmin || reorderingProducts) return;
+    const parsed = parseInt(String(targetRank).replace(/[^0-9]/g, ''), 10);
+    if (isNaN(parsed)) {
+      setSerialDrafts({});
+      return;
+    }
+
+    const currentIdx = products.findIndex((p) => (p._id || p.id) === prodId);
+    if (currentIdx === -1) return;
+
+    const clampedIdx = Math.max(0, Math.min(products.length - 1, parsed - 1));
+    if (clampedIdx === currentIdx) {
+      setSerialDrafts({});
+      return;
+    }
+
+    const nextList = [...products];
+    const [moved] = nextList.splice(currentIdx, 1);
+    nextList.splice(clampedIdx, 0, moved);
+    persistProductOrder(nextList);
+  };
+
+  const handleRowDrop = (targetProdId) => {
+    setDragOverProdId(null);
+    if (!draggedProdId || draggedProdId === targetProdId || !isManagerOrAdmin || reorderingProducts) {
+      setDraggedProdId(null);
+      return;
+    }
+    const fromIdx = products.findIndex((p) => (p._id || p.id) === draggedProdId);
+    const toIdx = products.findIndex((p) => (p._id || p.id) === targetProdId);
+    setDraggedProdId(null);
+    if (fromIdx === -1 || toIdx === -1) return;
+
+    const nextList = [...products];
+    const [moved] = nextList.splice(fromIdx, 1);
+    nextList.splice(toIdx, 0, moved);
+    persistProductOrder(nextList);
+  };
+
   // Inline Quick-Add Category inside Product Modal
   const handleSaveInlineCategory = async () => {
     if (!inlineCatData.name || !inlineCatData.name.trim()) {
@@ -661,6 +767,10 @@ export default function AdminDashboardPage() {
       sku: prod.sku || '',
       weight: prod.weight || '',
       status: prod.status || 'active',
+      displayOrder:
+        prod.displayOrder !== undefined && prod.displayOrder !== null && Number(prod.displayOrder) < 100000
+          ? prod.displayOrder
+          : '',
       seoTitle: prod.seoTitle || '',
       seoDescription: prod.seoDescription || '',
       imageAlt: prod.imageAlt || '',
@@ -2051,6 +2161,24 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
+            {/* Reorder Tip Banner */}
+            {isManagerOrAdmin && products.length > 1 && (
+              <div className="bg-amber-50/90 border border-amber-200 rounded-2xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-amber-950">
+                  <TrendingUp className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span>
+                    <strong>সিরিয়াল কন্ট্রোল:</strong> ড্র্যাগ করে, <strong>▲▼</strong> বাটনে ক্লিক করে, <strong>#১ পিন</strong> দিয়ে বা সরাসরি সিরিয়াল নম্বর লিখে পণ্যের অবস্থান পরিবর্তন করুন—সবার #১ পণ্যটি হোমপেজে সবার আগে দেখাবে।
+                  </span>
+                </div>
+                {reorderingProducts && (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#016831] bg-white px-2.5 py-1 rounded-lg border border-emerald-200 shrink-0">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>সিরিয়াল সেভ হচ্ছে...</span>
+                  </span>
+                )}
+              </div>
+            )}
+
             {/* Bulk Action Toolbar for Products */}
             {selectedProductIds.length > 0 && isManagerOrAdmin && (
               <div className="bg-[#014D24] text-white p-3.5 px-4 rounded-2xl shadow-lg flex flex-wrap items-center justify-between gap-3 animate-slideDown">
@@ -2229,6 +2357,7 @@ export default function AdminDashboardPage() {
                           )}
                         </button>
                       </th>
+                      <th className="py-3 px-2 sm:px-3 text-center whitespace-nowrap">সিরিয়াল</th>
                       <th className="py-3 px-3">ছবি</th>
                       <th className="py-3 px-4">পণ্যের নাম, এসকেইউ ও ভ্যারিয়েশন</th>
                       <th className="py-3 px-4">ক্যাটাগরি</th>
@@ -2242,16 +2371,41 @@ export default function AdminDashboardPage() {
                     {paginatedProducts.map((prod) => {
                       const prodId = prod._id || prod.id;
                       const isSelected = selectedProductIds.includes(prodId);
+                      const globalIndex = products.findIndex((p) => (p._id || p.id) === prodId);
+                      const displaySerial = globalIndex >= 0 ? globalIndex + 1 : '-';
                       const stockVal = prod.stock !== undefined ? prod.stock : 10;
                       const isLowStock = stockVal > 0 && stockVal <= 5;
                       const isOutOfStock = stockVal <= 0;
                       const isDraft = prod.status === 'draft';
+                      const isFirstOverall = globalIndex === 0;
+                      const isLastOverall = globalIndex === products.length - 1;
 
                       return (
                         <tr
                           key={prodId}
+                          draggable={isManagerOrAdmin && !reorderingProducts}
+                          onDragStart={() => setDraggedProdId(prodId)}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            if (draggedProdId && draggedProdId !== prodId) {
+                              setDragOverProdId(prodId);
+                            }
+                          }}
+                          onDragLeave={() => {
+                            if (dragOverProdId === prodId) setDragOverProdId(null);
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            handleRowDrop(prodId);
+                          }}
+                          onDragEnd={() => {
+                            setDraggedProdId(null);
+                            setDragOverProdId(null);
+                          }}
                           className={`hover:bg-emerald-50/20 transition-colors ${
                             isSelected ? 'bg-emerald-50/40' : ''
+                          } ${draggedProdId === prodId ? 'opacity-40' : ''} ${
+                            dragOverProdId === prodId ? 'border-t-2 border-[#016831] bg-emerald-50/60' : ''
                           }`}
                         >
                           <td className="py-3 px-3 text-center">
@@ -2274,6 +2428,102 @@ export default function AdminDashboardPage() {
                                 <Square className="w-4 h-4 text-stone-300" />
                               )}
                             </button>
+                          </td>
+                          <td className="py-2.5 px-2 sm:px-3">
+                            <div className="flex items-center justify-center gap-1">
+                              {isManagerOrAdmin && (
+                                <span
+                                  className="hidden sm:inline-flex text-stone-300 hover:text-stone-600 cursor-grab active:cursor-grabbing"
+                                  title="ড্র্যাগ করে সিরিয়াল পরিবর্তন করুন"
+                                >
+                                  <GripVertical className="w-3.5 h-3.5" />
+                                </span>
+                              )}
+
+                              <input
+                                type="number"
+                                min="1"
+                                max={products.length}
+                                disabled={!isManagerOrAdmin || reorderingProducts}
+                                value={
+                                  serialDrafts[prodId] !== undefined
+                                    ? serialDrafts[prodId]
+                                    : displaySerial
+                                }
+                                onChange={(e) =>
+                                  setSerialDrafts((prev) => ({
+                                    ...prev,
+                                    [prodId]: e.target.value,
+                                  }))
+                                }
+                                onBlur={() => {
+                                  if (serialDrafts[prodId] !== undefined) {
+                                    handleJumpToPosition(prodId, serialDrafts[prodId]);
+                                  }
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleJumpToPosition(prodId, e.currentTarget.value);
+                                    e.currentTarget.blur();
+                                  } else if (e.key === 'Escape') {
+                                    setSerialDrafts({});
+                                    e.currentTarget.blur();
+                                  }
+                                }}
+                                title="সিরিয়াল নম্বর পরিবর্তন করে Enter দিন"
+                                className={`w-10 text-center py-1 rounded-lg border font-mono text-[11px] font-black outline-none transition-colors ${
+                                  isFirstOverall
+                                    ? 'bg-amber-100 border-amber-400 text-amber-900'
+                                    : 'bg-[#FDFBF7] border-[#E8E2D5] text-[#016831] focus:border-[#016831]'
+                                }`}
+                              />
+
+                              {isManagerOrAdmin && (
+                                <div className="flex items-center gap-0.5">
+                                  <button
+                                    type="button"
+                                    disabled={isFirstOverall || reorderingProducts}
+                                    onClick={() => handleMoveProduct(prodId, 'up')}
+                                    title="১ ধাপ আগে নিন"
+                                    className="p-1 rounded-md text-stone-600 hover:bg-emerald-100 hover:text-[#016831] disabled:opacity-25 disabled:cursor-not-allowed transition-colors"
+                                  >
+                                    <ArrowUp className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isLastOverall || reorderingProducts}
+                                    onClick={() => handleMoveProduct(prodId, 'down')}
+                                    title="১ ধাপ পরে নিন"
+                                    className="p-1 rounded-md text-stone-600 hover:bg-emerald-100 hover:text-[#016831] disabled:opacity-25 disabled:cursor-not-allowed transition-colors"
+                                  >
+                                    <ArrowDown className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isFirstOverall || reorderingProducts}
+                                    onClick={() => handleMoveProduct(prodId, 'top')}
+                                    title="ট্রেন্ডিং হিসেবে সবার আগে (#১) রাখুন"
+                                    className={`p-1 rounded-md transition-colors ${
+                                      isFirstOverall
+                                        ? 'text-amber-500 opacity-60 cursor-default'
+                                        : 'text-amber-700 hover:bg-amber-100 cursor-pointer'
+                                    }`}
+                                  >
+                                    <ArrowUpToLine className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isLastOverall || reorderingProducts}
+                                    onClick={() => handleMoveProduct(prodId, 'bottom')}
+                                    title="সবার শেষে নিন"
+                                    className="p-1 rounded-md text-stone-400 hover:bg-stone-100 hover:text-stone-700 disabled:opacity-25 disabled:cursor-not-allowed transition-colors"
+                                  >
+                                    <ArrowDownToLine className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
                           </td>
                           <td className="py-3 px-3">
                             <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-[#FEF3C7] border border-[#E8E2D5]">
@@ -3143,6 +3393,28 @@ export default function AdminDashboardPage() {
                           <option value="draft">ড্রাফট (Draft)</option>
                         </select>
                       </div>
+                    </div>
+
+                    {/* Display Serial Priority */}
+                    <div className="bg-amber-50/60 border border-amber-200/80 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <label className="block font-bold text-[#016831] text-xs">
+                          প্রদর্শনের সিরিয়াল নম্বর (Display Order / Trending Priority)
+                        </label>
+                        <p className="text-[10px] text-stone-500">
+                          ১ দিলে সবার আগে দেখাবে (খালি রাখলে তালিকার শেষে থাকবে)। ইনভেন্টরি টেবিল থেকেও সহজেই উপর-নিচে করা যায়।
+                        </p>
+                      </div>
+                      <input
+                        type="number"
+                        min="1"
+                        value={productFormData.displayOrder || ''}
+                        onChange={(e) =>
+                          setProductFormData({ ...productFormData, displayOrder: e.target.value })
+                        }
+                        placeholder="যেমন: 1"
+                        className="w-full sm:w-28 px-3 py-2 rounded-xl border border-[#E8E2D5] bg-white outline-none text-xs font-mono font-bold text-center"
+                      />
                     </div>
 
                     {/* SEO & Meta Fields for Product */}

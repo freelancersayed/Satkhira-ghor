@@ -15,7 +15,7 @@ export async function GET(request) {
     const minPrice = searchParams.get('minPrice');
     const maxPrice = searchParams.get('maxPrice');
     const inStock = searchParams.get('inStock');
-    const sort = searchParams.get('sort') || 'newest';
+    const sort = searchParams.get('sort') || 'featured';
     const limit = parseInt(searchParams.get('limit') || '150');
 
     // ── 1. Fast In-Memory RAM Cache Check (< 2ms) ───────────────────
@@ -74,11 +74,12 @@ export async function GET(request) {
 
     const query = andConditions.length > 1 ? { $and: andConditions } : andConditions[0];
 
-    let sortOption = { createdAt: -1 };
+    let sortOption = { displayOrder: 1, createdAt: -1 };
     if (sort === 'price-low') sortOption = { price: 1 };
     else if (sort === 'price-high') sortOption = { price: -1 };
     else if (sort === 'rating') sortOption = { rating: -1, reviewCount: -1 };
     else if (sort === 'newest') sortOption = { createdAt: -1 };
+    else if (sort === 'featured') sortOption = { displayOrder: 1, createdAt: -1 };
 
     let dbProducts = await Product.find(query).sort(sortOption).limit(limit).lean();
 
@@ -158,6 +159,7 @@ export async function POST(request) {
       seoTitle,
       seoDescription,
       imageAlt,
+      displayOrder,
     } = body;
 
     if (!name || !price || !category || !image) {
@@ -219,6 +221,10 @@ export async function POST(request) {
       seoTitle: seoTitle || '',
       seoDescription: seoDescription || '',
       imageAlt: imageAlt || '',
+      displayOrder:
+        displayOrder !== undefined && displayOrder !== '' && !isNaN(Number(displayOrder))
+          ? Number(displayOrder)
+          : 100000,
     });
 
     invalidateCache('products');

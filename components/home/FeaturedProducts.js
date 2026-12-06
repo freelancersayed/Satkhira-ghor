@@ -7,10 +7,10 @@ export default async function FeaturedProducts({ initialCategories = [] }) {
 
   try {
     await connectToDatabase();
-    const dbProducts = await Product.find({ isDeleted: { $ne: true } })
-      .sort({ createdAt: -1 })
+    const dbProducts = await Product.find({ isDeleted: { $ne: true }, status: { $ne: 'draft' } })
+      .sort({ displayOrder: 1, createdAt: -1 })
       .limit(24)
-      .select('name nameEn slug category categoryName price originalPrice unit image rating reviewCount badge badgeType stock isFeatured hasVariations variations')
+      .select('name nameEn slug category categoryName price originalPrice unit image rating reviewCount badge badgeType stock isFeatured displayOrder hasVariations variations')
       .lean();
 
     if (dbProducts && dbProducts.length > 0) {

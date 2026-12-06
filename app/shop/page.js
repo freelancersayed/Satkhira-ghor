@@ -238,7 +238,12 @@ function ShopContent() {
           const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
           return dateB - dateA;
         }
-        return 0; // default / featured
+        const orderA = a.displayOrder !== undefined && a.displayOrder !== null ? Number(a.displayOrder) : 100000;
+        const orderB = b.displayOrder !== undefined && b.displayOrder !== null ? Number(b.displayOrder) : 100000;
+        if (orderA !== orderB) return orderA - orderB;
+        const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return dateB - dateA; // default / featured
       });
   }, [productList, selectedCategory, searchQuery, sortBy, priceRange, inStockOnly, categoriesList]);
 
