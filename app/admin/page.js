@@ -87,6 +87,7 @@ import AdminMediaView from '@/components/admin/AdminMediaView';
 import AdminSettingsView from '@/components/admin/AdminSettingsView';
 import IncompleteOrdersView from '@/components/admin/IncompleteOrdersView';
 import AdminAICopilotModal from '@/components/admin/AdminAICopilotModal';
+import AdminPushAlertControls from '@/components/admin/AdminPushAlertControls';
 import {
   initAudioOnUserGesture,
   playCashRegisterSound,
@@ -1168,6 +1169,14 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       </header>
+
+      {/* ================= PWA INSTALL & PHONE PUSH ALERT BAR ================= */}
+      <AdminPushAlertControls
+        onNotify={(text, type) => {
+          setActionMessage({ text, type });
+          setTimeout(() => setActionMessage({ text: '', type: '' }), 5000);
+        }}
+      />
 
       {/* ================= REAL-TIME PUSH NOTIFICATION TOAST ================= */}
       {newOrderAlert && (
@@ -2824,8 +2833,11 @@ export default function AdminDashboardPage() {
                               <span className="font-bold text-[#016831]">{rev.productName}</span>
                             </td>
                             <td className="p-4">
-                              <div className="font-bold text-slate-900">{rev.userName}</div>
-                              <div className="text-[10px] text-slate-400">{rev.userPhone}</div>
+                              <div className="font-bold text-slate-900">
+                                {rev.userName}
+                                {rev.district ? <span className="font-normal text-slate-500"> ({rev.district})</span> : ''}
+                              </div>
+                              <div className="text-[10px] text-slate-400">{rev.userPhone || 'গেস্ট রিভিউ'}</div>
                               {rev.isVerifiedPurchase && (
                                 <span className="inline-block mt-0.5 text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-1 rounded font-bold">
                                   যাচাইকৃত ক্রেতা

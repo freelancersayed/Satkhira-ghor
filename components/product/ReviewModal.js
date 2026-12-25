@@ -1,9 +1,18 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
-import { Star, X, Upload, Check, Loader2, Sparkles, Smartphone, ShieldCheck, LogIn } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import {
+  Star,
+  X,
+  Upload,
+  Loader2,
+  Sparkles,
+  ShieldCheck,
+  User,
+  MapPin,
+  Phone,
+  Image as ImageIcon,
+} from 'lucide-react';
 import ImageUploadInput from '@/components/common/ImageUploadInput';
 import { useAuthStore } from '@/store/authStore';
 
@@ -14,6 +23,33 @@ const ratingLabels = {
   4: '৪ - খুব ভালো পণ্য 😊',
   5: '৫ - অসাধারণ খাঁটি পণ্য! 🌟',
 };
+
+// Compress guest image client-side so review submission stays fast and lightweight
+function compressImageToDataUrl(file, maxWidth = 900, quality = 0.78) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('ছবি পড়া সম্ভব হয়নি'));
+    reader.onload = (ev) => {
+      const img = new window.Image();
+      img.onerror = () => reject(new Error('সঠিক ছবি নির্বাচন করুন'));
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = ev.target?.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function ReviewModal({
   isOpen,
@@ -26,18 +62,22 @@ export default function ReviewModal({
   const { user } = useAuthStore();
   const [selectedProduct, setSelectedProduct] = useState(product);
   const [productsList, setProductsList] = useState([]);
+  const [userName, setUserName] = useState('');
+  const [userPhone, setUserPhone] = useState('');
+  const [district, setDistrict] = useState('');
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
   const [comment, setComment] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [compressingImg, setCompressingImg] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const guestFileInputRef = useRef(null);
 
   useEffect(() => {
     if (product) {
       setSelectedProduct(product);
     } else if (isOpen && productsList.length === 0) {
-      // Fetch products list for selector if none provided
       fetch('/api/products?limit=50')
         .then((res) => res.json())
         .then((data) => {
@@ -52,23 +92,58 @@ export default function ReviewModal({
 
   useEffect(() => {
     if (existingReview) {
+      setUserName(existingReview.userName || user?.name || '');
+      setUserPhone(existingReview.userPhone || user?.phone || '');
+      setDistrict(existingReview.district || '');
       setRating(existingReview.rating || 5);
       setComment(existingReview.comment || '');
       setImageUrl(existingReview.images?.[0] || '');
     } else {
+      setUserName(user?.name || '');
+      setUserPhone(user?.phone || '');
+      setDistrict('');
       setRating(5);
       setComment('');
       setImageUrl('');
     }
     setError('');
-  }, [existingReview, isOpen]);
+  }, [existingReview, isOpen, user]);
 
   if (!isOpen) return null;
+
+  const handleGuestFileSelect = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/') && !/\.(jpe?g|png|webp|gif|avif|heic|heif|jfif|bmp)$/i.test(file.name)) {
+      setError('দয়া করে একটি সঠিক ছবি (JPG, PNG, WEBP) নির্বাচন করুন');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setError('ছবির আকার সর্বোচ্চ ১৫ MB হতে পারবে');
+      return;
+    }
+    try {
+      setCompressingImg(true);
+      setError('');
+      const dataUrl = await compressImageToDataUrl(file);
+      setImageUrl(dataUrl);
+    } catch (err) {
+      setError(err.message || 'ছবি প্রসেস করতে সমস্যা হয়েছে');
+    } finally {
+      setCompressingImg(false);
+      if (guestFileInputRef.current) guestFileInputRef.current.value = '';
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!selectedProduct) {
       setError('দয়া করে একটি পণ্য নির্বাচন করুন');
+      return;
+    }
+
+    if (!userName.trim()) {
+      setError('দয়া করে আপনার নাম লিখুন');
       return;
     }
 
@@ -89,6 +164,9 @@ export default function ReviewModal({
           productSlug: selectedProduct.slug,
           productName: selectedProduct.name,
           productImage: selectedProduct.image,
+          userName: userName.trim(),
+          userPhone: userPhone.trim(),
+          district: district.trim(),
           rating,
           comment: comment.trim(),
           images: imageUrl ? [imageUrl] : [],
@@ -102,7 +180,7 @@ export default function ReviewModal({
       }
 
       if (onSuccess) {
-        onSuccess(data.review);
+        onSuccess(data.review, data.message);
       }
       onClose();
     } catch (err) {
@@ -113,50 +191,38 @@ export default function ReviewModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full border border-[#E8E2D5] shadow-2xl my-8 space-y-5 animate-in fade-in zoom-in-95 duration-200">
+    <div
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-3xl p-5 sm:p-7 max-w-lg w-full border border-[#E8E2D5] shadow-2xl my-auto max-h-[92vh] overflow-y-auto space-y-4 animate-scaleUp"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-[#E8E2D5]">
           <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] text-[#D97706] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] text-[#D97706] flex items-center justify-center shrink-0">
               <Star className="w-5 h-5 fill-current" />
             </div>
             <div>
               <h3 className="text-base font-extrabold text-[#016831]">
-                {existingReview ? 'রিভিউ সম্পাদনা করুন' : 'পণ্য সম্পর্কে লাইভ রিভিউ দিন'}
+                {existingReview ? 'রিভিউ সম্পাদনা করুন' : 'পণ্য সম্পর্কে রিভিউ দিন'}
               </h3>
               <p className="text-[11px] text-slate-500">
-                আপনার খাঁটি অভিজ্ঞতা ও মতামত প্রকাশ করুন
+                লগইন ছাড়াই সরাসরি আপনার অভিজ্ঞতা ও মতামত জানান
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
             type="button"
-            className="p-1.5 rounded-full hover:bg-gray-100 text-slate-500 transition-colors"
+            className="min-w-[40px] min-h-[40px] p-1.5 rounded-full hover:bg-gray-100 text-slate-500 transition-colors flex items-center justify-center"
+            aria-label="বন্ধ করুন"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
-
-        {/* Not Logged In Warning */}
-        {!user && (
-          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-3">
-            <div>
-              <p className="font-bold">রিভিউ দিতে লগইন করুন</p>
-              <p className="text-[11px] text-amber-700 mt-0.5">
-                লাইভ রিভিউ জমা দিতে আপনার অ্যাকাউন্টে লগইন থাকা আবশ্যক।
-              </p>
-            </div>
-            <Link
-              href="/login"
-              className="px-3 py-1.5 bg-[#016831] text-white rounded-xl font-bold flex items-center gap-1 flex-shrink-0 hover:bg-[#014D24]"
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              <span>লগইন</span>
-            </Link>
-          </div>
-        )}
 
         {/* Product selector or info */}
         {product ? (
@@ -176,7 +242,7 @@ export default function ReviewModal({
               <p className="text-xs font-bold text-[#016831] truncate">{product.name}</p>
               <div className="flex items-center gap-1.5 text-[10px] text-emerald-800 font-medium">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>যাচাইকৃত পণ্য রিভিউ</span>
+                <span>সাতক্ষীরা ঘর কাস্টমার রিভিউ</span>
               </div>
             </div>
           </div>
@@ -191,7 +257,7 @@ export default function ReviewModal({
                 const found = productsList.find((p) => (p._id || p.id) === e.target.value);
                 setSelectedProduct(found);
               }}
-              className="w-full px-3 py-2 rounded-xl border border-[#E8E2D5] bg-[#FDFBF7] text-xs font-bold text-slate-900 outline-none focus:border-[#016831]"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#E8E2D5] bg-[#FDFBF7] text-xs font-bold text-slate-900 outline-none focus:border-[#016831]"
             >
               {productsList.map((p) => (
                 <option key={p._id || p.id} value={p._id || p.id}>
@@ -203,6 +269,53 @@ export default function ReviewModal({
         ) : null}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Reviewer Name & District */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-[#016831] mb-1 flex items-center gap-1">
+                <User className="w-3.5 h-3.5 text-[#D97706]" />
+                <span>আপনার নাম <span className="text-red-500">*</span></span>
+              </label>
+              <input
+                type="text"
+                required
+                value={userName}
+                onChange={(e) => setUserName(e.target.value)}
+                placeholder="যেমন: মো. করিম উল্লাহ"
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[#E8E2D5] bg-[#FDFBF7] text-xs text-slate-900 focus:outline-none focus:border-[#016831]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#016831] mb-1 flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5 text-[#D97706]" />
+                <span>জেলা / এলাকা (ঐচ্ছিক)</span>
+              </label>
+              <input
+                type="text"
+                value={district}
+                onChange={(e) => setDistrict(e.target.value)}
+                placeholder="যেমন: ঢাকা / সাতক্ষীরা"
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[#E8E2D5] bg-[#FDFBF7] text-xs text-slate-900 focus:outline-none focus:border-[#016831]"
+              />
+            </div>
+          </div>
+
+          {/* Optional Phone for Verified Purchase Badge */}
+          <div>
+            <label className="block text-xs font-bold text-[#016831] mb-1 flex items-center gap-1">
+              <Phone className="w-3.5 h-3.5 text-[#D97706]" />
+              <span>মোবাইল নম্বর (ঐচ্ছিক — যাচাইকৃত ক্রেতা ব্যাজের জন্য)</span>
+            </label>
+            <input
+              type="tel"
+              value={userPhone}
+              onChange={(e) => setUserPhone(e.target.value)}
+              placeholder="01XXXXXXXXX (নম্বরটি ওয়েবসাইটে গোপন থাকবে)"
+              className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[#E8E2D5] bg-[#FDFBF7] text-xs text-slate-900 focus:outline-none focus:border-[#016831]"
+            />
+          </div>
+
           {/* Star Rating Selection */}
           <div className="text-center py-2 bg-[#FDFBF7] rounded-2xl border border-[#E8E2D5] space-y-2">
             <span className="text-xs font-bold text-[#016831] block">
@@ -219,7 +332,7 @@ export default function ReviewModal({
                     onClick={() => setRating(star)}
                     onMouseEnter={() => setHoverRating(star)}
                     onMouseLeave={() => setHoverRating(0)}
-                    className="p-1 transition-transform hover:scale-125 focus:outline-none"
+                    className="min-w-[44px] min-h-[44px] p-1 flex items-center justify-center transition-transform hover:scale-125 focus:outline-none"
                   >
                     <Star
                       className={`w-8 h-8 transition-colors ${
@@ -252,14 +365,68 @@ export default function ReviewModal({
             />
           </div>
 
-          {/* Photo upload from Folder / Phone gallery */}
-          <ImageUploadInput
-            value={imageUrl}
-            onChange={(url) => setImageUrl(url)}
-            label="পণ্যের ছবি যুক্ত করুন (ঐচ্ছিক)"
-            helpText="ফোনের গ্যালারি বা ফোল্ডার থেকে ডেলিভারি পাওয়া পণ্যের ছবি আপলোড করতে পারেন"
-            allowUrlPaste={false}
-          />
+          {/* Photo upload: full ImageUploadInput when logged in, compressed client upload for guests */}
+          {user ? (
+            <ImageUploadInput
+              value={imageUrl}
+              onChange={(url) => setImageUrl(url)}
+              label="পণ্যের ছবি যুক্ত করুন (ঐচ্ছিক)"
+              helpText="ফোনের গ্যালারি বা ফোল্ডার থেকে ডেলিভারি পাওয়া পণ্যের ছবি আপলোড করতে পারেন"
+              allowUrlPaste={false}
+            />
+          ) : (
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-[#016831]">
+                পণ্যের ছবি যুক্ত করুন (ঐচ্ছিক)
+              </label>
+              <input
+                ref={guestFileInputRef}
+                type="file"
+                accept="image/*, .jpg, .jpeg, .png, .webp"
+                className="hidden"
+                onChange={handleGuestFileSelect}
+              />
+              {imageUrl ? (
+                <div className="flex items-center gap-3 p-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/50">
+                  <img
+                    src={imageUrl}
+                    alt="Preview"
+                    className="w-14 h-14 rounded-xl object-cover border border-[#E8E2D5]"
+                  />
+                  <div className="flex-1 text-xs text-[#016831] font-bold">
+                    ছবি সংযুক্ত হয়েছে ✓
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setImageUrl('')}
+                    className="min-w-[36px] min-h-[36px] p-1.5 rounded-lg bg-white text-red-600 border border-red-200 hover:bg-red-50 flex items-center justify-center"
+                    title="ছবি সরান"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={compressingImg}
+                  onClick={() => guestFileInputRef.current?.click()}
+                  className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl border border-dashed border-[#016831]/40 bg-[#FDFBF7] hover:bg-emerald-50/60 text-xs font-bold text-[#016831] flex items-center justify-center gap-2 transition-colors"
+                >
+                  {compressingImg ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>ছবি প্রস্তুত হচ্ছে...</span>
+                    </>
+                  ) : (
+                    <>
+                      <ImageIcon className="w-4 h-4 text-[#D97706]" />
+                      <span>গ্যালারি থেকে ছবি দিন (ঐচ্ছিক)</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          )}
 
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
@@ -273,14 +440,14 @@ export default function ReviewModal({
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="px-4 py-2 rounded-xl border border-[#E8E2D5] text-xs font-bold text-slate-600 hover:bg-gray-100 transition-colors"
+              className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E8E2D5] text-xs font-bold text-slate-600 hover:bg-gray-100 transition-colors"
             >
               বাতিল
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 rounded-xl text-xs font-black transition-all shadow-md hover:scale-[1.02] disabled:opacity-60"
+              disabled={submitting || compressingImg}
+              className="min-h-[44px] flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 rounded-xl text-xs font-black transition-all shadow-md hover:scale-[1.02] disabled:opacity-60"
             >
               {submitting ? (
                 <>

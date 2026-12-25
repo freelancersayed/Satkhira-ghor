@@ -5,16 +5,23 @@ const ReviewSchema = new mongoose.Schema(
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      required: false,
+      default: null,
     },
     userName: {
       type: String,
-      required: true,
+      required: [true, 'আপনার নাম প্রদান করুন'],
       trim: true,
     },
     userPhone: {
       type: String,
       default: '',
+      trim: true,
+    },
+    district: {
+      type: String,
+      default: '',
+      trim: true,
     },
     product: {
       type: mongoose.Schema.Types.ObjectId,

@@ -11,6 +11,7 @@ import { extractClientIp, getIpGeoInfo } from '@/lib/geo';
 import { checkCourierHistoryAndFraud } from '@/lib/courierFraudCheck';
 import { sanitizeBase64, invalidateCache } from '@/lib/performance';
 import { deliveryConfig } from '@/lib/deliveryConfig';
+import { sendNewOrderPushNotification } from '@/lib/webPush';
 
 export const dynamic = 'force-dynamic';
 
@@ -347,6 +348,13 @@ export async function POST(request) {
     // 14. Invalidate Performance Caches
     invalidateCache('admin_stats');
     invalidateCache('products');
+
+    // 15. Send Instant Web Push Notification to Admin/Staff Devices (non-blocking fail-safe)
+    try {
+      await sendNewOrderPushNotification(newOrder);
+    } catch (pushErr) {
+      console.warn('Order Web Push alert failed cleanly:', pushErr?.message || pushErr);
+    }
 
     return NextResponse.json(
       {

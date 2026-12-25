@@ -1,13 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { Star, ShieldCheck, MessageSquare, ThumbsUp, Sparkles, Image as ImageIcon, Camera } from 'lucide-react';
-import { useAuthStore } from '@/store/authStore';
+import { Star, ShieldCheck, MessageSquare, Sparkles, CheckCircle2 } from 'lucide-react';
 import ReviewModal from '@/components/product/ReviewModal';
 
 export default function ProductReviewsSection({ product }) {
-  const { user } = useAuthStore();
   const [reviews, setReviews] = useState([]);
   const [stats, setStats] = useState({
     totalReviews: 0,
@@ -17,6 +14,7 @@ export default function ProductReviewsSection({ product }) {
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
+  const [submitNotice, setSubmitNotice] = useState('');
 
   const fetchReviews = async () => {
     if (!product?.slug && !product?._id) return;
@@ -44,8 +42,12 @@ export default function ProductReviewsSection({ product }) {
     fetchReviews();
   }, [product?.slug, product?._id]);
 
-  const handleReviewSuccess = (newReview) => {
+  const handleReviewSuccess = (_newReview, serverMsg) => {
+    setSubmitNotice(
+      serverMsg || 'ধন্যবাদ! আপনার মূল্যবান রিভিউ সফলভাবে জমা হয়েছে এবং অনুমোদনের পর প্রকাশিত হবে।'
+    );
     fetchReviews();
+    setTimeout(() => setSubmitNotice(''), 8000);
   };
 
   return (
@@ -62,29 +64,27 @@ export default function ProductReviewsSection({ product }) {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            সরাসরি ক্রেতাদের খাঁটি অভিজ্ঞতা ও মতামত
+            সরাসরি ক্রেতাদের খাঁটি অভিজ্ঞতা ও মতামত (লগইন ছাড়াই রিভিউ দিতে পারবেন)
           </p>
         </div>
 
-        {user ? (
-          <button
-            onClick={() => setIsModalOpen(true)}
-            type="button"
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 rounded-2xl text-xs font-bold transition-all shadow-md hover:scale-105"
-          >
-            <Sparkles className="w-4 h-4 text-slate-950" />
-            <span>একটি রিভিউ দিন</span>
-          </button>
-        ) : (
-          <Link
-            href={`/login?redirect=/products/${product.slug}`}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#FEF3C7] hover:bg-amber-200 text-[#016831] rounded-2xl text-xs font-bold transition-all border border-amber-300"
-          >
-            <Sparkles className="w-4 h-4 text-[#F59E0B]" />
-            <span>রিভিউ দিতে লগইন করুন</span>
-          </Link>
-        )}
+        <button
+          onClick={() => setIsModalOpen(true)}
+          type="button"
+          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 rounded-2xl text-xs font-bold transition-all shadow-md hover:scale-105 cursor-pointer"
+        >
+          <Sparkles className="w-4 h-4 text-slate-950" />
+          <span>একটি রিভিউ দিন</span>
+        </button>
       </div>
+
+      {/* Submission Confirmation Banner */}
+      {submitNotice && (
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold flex items-center gap-2.5 animate-fadeIn">
+          <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0" />
+          <span>{submitNotice}</span>
+        </div>
+      )}
 
       {/* Rating Score Breakdown Grid */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6 p-6 rounded-3xl bg-[#FDFBF7] border border-[#E8E2D5]">
@@ -155,16 +155,14 @@ export default function ProductReviewsSection({ product }) {
             <p className="text-xs text-slate-600 max-w-sm mx-auto">
               আপনি কি এই পণ্যটি ব্যবহার করেছেন? আপনার মূল্যবান রিভিউ অন্যদের পণ্যটি চিনতে সাহায্য করবে।
             </p>
-            {user ? (
-              <button
-                onClick={() => setIsModalOpen(true)}
-                type="button"
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold rounded-xl text-xs transition-all shadow-md hover:scale-[1.02]"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-slate-950" />
-                <span>প্রথম রিভিউটি দিন</span>
-              </button>
-            ) : null}
+            <button
+              onClick={() => setIsModalOpen(true)}
+              type="button"
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold rounded-xl text-xs transition-all shadow-md hover:scale-[1.02] cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-slate-950" />
+              <span>প্রথম রিভিউটি দিন</span>
+            </button>
           </div>
         ) : (
           <div className="divide-y divide-[#E8E2D5]">
@@ -177,10 +175,15 @@ export default function ProductReviewsSection({ product }) {
                       {rev.userName ? rev.userName.charAt(0).toUpperCase() : 'U'}
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-bold text-[#016831]">
                           {rev.userName}
                         </span>
+                        {rev.district && (
+                          <span className="text-[11px] font-medium text-slate-500">
+                            ({rev.district})
+                          </span>
+                        )}
                         {rev.isVerifiedPurchase && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
                             <ShieldCheck className="w-3 h-3" />
