@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import QRCode from 'qrcode';
+import { CODE128 } from 'jsbarcode/bin/barcodes/CODE128';
 import {
   Printer,
   X,
@@ -13,39 +15,61 @@ import { deliveryConfig } from '@/lib/deliveryConfig';
 import { useSiteContentStore } from '@/store/siteContentStore';
 
 /**
- * Generates deterministic Code128-style bar widths from tracking code
- * so thermal & A4 printers render crisp, non-overflowing vector bars.
+ * Generates an ISO/IEC 15417 standards-compliant Code 128 vector barcode
+ * with 10-module left/right quiet zones for real courier barcode scanners.
  */
-function buildBarcodeBars(code) {
-  const str = String(code || 'SKG-ORDER');
-  const bars = [];
-  let x = 0;
-
-  // Start guard
-  bars.push({ x, w: 2 }); x += 4;
-  bars.push({ x, w: 1 }); x += 3;
-
-  for (let i = 0; i < str.length; i++) {
-    const ch = str.charCodeAt(i);
-    const pattern = [
-      (ch % 3) + 1,
-      ((ch >> 2) % 2) + 1,
-      ((ch >> 4) % 3) + 1,
-      ((ch >> 5) % 2) + 1,
-    ];
-    for (let j = 0; j < pattern.length; j++) {
-      if (j % 2 === 0) {
-        bars.push({ x, w: pattern[j] });
+function buildCode128SvgData(rawCode) {
+  const safeCode = String(rawCode || 'SKG-ORDER').replace(/[^\x20-\x7E]/g, '') || 'SKG-ORDER';
+  try {
+    const encoded = new CODE128(safeCode, {}).encode();
+    const bits = encoded?.data || '';
+    const quietZone = 10;
+    const bars = [];
+    let i = 0;
+    while (i < bits.length) {
+      if (bits[i] === '1') {
+        const start = i;
+        while (i < bits.length && bits[i] === '1') i++;
+        bars.push({ x: start + quietZone, w: i - start });
+      } else {
+        i++;
       }
-      x += pattern[j] + 1;
     }
+    return {
+      bars,
+      totalWidth: bits.length + quietZone * 2,
+      text: safeCode,
+    };
+  } catch {
+    return { bars: [], totalWidth: 100, text: safeCode };
   }
+}
 
-  // Stop guard
-  bars.push({ x, w: 1 }); x += 3;
-  bars.push({ x, w: 2 }); x += 2;
-
-  return { bars, totalWidth: x };
+/**
+ * Generates an ISO/IEC 18004 scannable QR Code SVG path synchronously.
+ */
+function buildQrSvgData(qrValue) {
+  try {
+    const qr = QRCode.create(String(qrValue || 'https://satkhiraghor.com'), {
+      errorCorrectionLevel: 'M',
+    });
+    const size = qr.modules.size;
+    const data = qr.modules.data;
+    const quiet = 2;
+    let pathD = '';
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (data[r * size + c]) {
+          const x = c + quiet;
+          const y = r + quiet;
+          pathD += `M${x},${y}h1v1h-1z`;
+        }
+      }
+    }
+    return { viewBoxSize: size + quiet * 2, pathD };
+  } catch {
+    return { viewBoxSize: 25, pathD: '' };
+  }
 }
 
 export default function OrderInvoiceModal({ order, onClose }) {
@@ -54,12 +78,13 @@ export default function OrderInvoiceModal({ order, onClose }) {
   const [labelPaper, setLabelPaper] = useState('label_4x6'); // 'label_4x6' | 'label_on_a4'
   const [mounted, setMounted] = useState(false);
 
-  const { siteSettings, loadSiteContent } = useSiteContentStore();
+  const { content, fetchContent } = useSiteContentStore();
+  const liveSettings = content?.settings || {};
 
   useEffect(() => {
     setMounted(true);
-    loadSiteContent?.();
-  }, [loadSiteContent]);
+    fetchContent?.(true);
+  }, [fetchContent]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -69,11 +94,24 @@ export default function OrderInvoiceModal({ order, onClose }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const trackingNumber =
-    order?.courierBooking?.trackingCode ||
-    `STDF-${String(order?.orderNumber || '').replace(/[^0-9]/g, '') || '849201'}`;
+  const isCourierBooked = Boolean(
+    order?.courierBooking?.isBooked && order?.courierBooking?.trackingCode
+  );
+  const trackingNumber = isCourierBooked
+    ? String(order.courierBooking.trackingCode).trim()
+    : String(order?.orderNumber || 'SKG-ORDER').trim();
+  const consignmentId = order?.courierBooking?.consignmentId || '';
 
-  const barcode = useMemo(() => buildBarcodeBars(trackingNumber), [trackingNumber]);
+  const currentDomain =
+    typeof window !== 'undefined' ? window.location.host : 'satkhiraghor.com';
+  const originUrl =
+    typeof window !== 'undefined' ? window.location.origin : 'https://satkhiraghor.com';
+  const qrTargetUrl = isCourierBooked
+    ? `https://steadfast.com.bd/t/${encodeURIComponent(trackingNumber)}`
+    : `${originUrl}/track-order?orderId=${encodeURIComponent(order?.orderNumber || '')}`;
+
+  const barcode = useMemo(() => buildCode128SvgData(trackingNumber), [trackingNumber]);
+  const qrSvg = useMemo(() => buildQrSvgData(qrTargetUrl), [qrTargetUrl]);
 
   if (!order) return null;
 
@@ -91,13 +129,10 @@ export default function OrderInvoiceModal({ order, onClose }) {
     })
     : 'আজ';
 
-  const currentDomain =
-    typeof window !== 'undefined' ? window.location.host : 'satkhiraghor.com';
-
   const supportPhone =
-    siteSettings?.helpline || deliveryConfig.supportPhone || '01320-761176';
+    liveSettings?.helpline || deliveryConfig.supportPhone || '01320-761176';
   const storeAddress =
-    siteSettings?.storeAddress || 'শ্যামনগর রোড, সাতক্ষীরা সদর';
+    liveSettings?.storeAddress || 'শ্যামনগর রোড, সাতক্ষীরা সদর';
 
   const fullAddress =
     [
@@ -625,27 +660,55 @@ export default function OrderInvoiceModal({ order, onClose }) {
                 </div>
               </div>
 
-              {/* Crisp Vector Barcode (Scales cleanly to 94mm / 100mm without clipping) */}
-              <div className="text-center py-1.5 px-2 bg-slate-50 rounded-lg border border-slate-300 space-y-1">
-                <svg
-                  viewBox={`0 0 ${barcode.totalWidth} 32`}
-                  className="w-full max-w-[78mm] h-8 mx-auto"
-                  preserveAspectRatio="none"
-                  aria-label={`Barcode ${trackingNumber}`}
-                >
-                  {barcode.bars.map((bar, idx) => (
+              {/* Real Scannable ISO Code128 Barcode + Scannable QR Code */}
+              <div className="p-2 bg-slate-50 rounded-lg border border-slate-300 flex items-center justify-between gap-2.5">
+                <div className="flex-1 min-w-0 text-center space-y-1">
+                  <svg
+                    viewBox={`0 0 ${barcode.totalWidth} 36`}
+                    className="w-full h-9 mx-auto bg-white rounded px-1 py-0.5 border border-slate-200"
+                    preserveAspectRatio="none"
+                    shapeRendering="crispEdges"
+                    aria-label={`Code128 Barcode ${trackingNumber}`}
+                  >
+                    <rect x={0} y={0} width={barcode.totalWidth} height={36} fill="#ffffff" />
+                    {barcode.bars.map((bar, idx) => (
+                      <rect
+                        key={idx}
+                        x={bar.x}
+                        y={2}
+                        width={bar.w}
+                        height={32}
+                        fill="#000000"
+                      />
+                    ))}
+                  </svg>
+                  <div className="font-mono text-[10px] font-black tracking-wider text-[#016831] truncate">
+                    {isCourierBooked
+                      ? `TRK: ${trackingNumber}${consignmentId ? ` • CID: ${consignmentId}` : ''}`
+                      : `${trackingNumber} (কুরিয়ারে বুকিং বাকি)`}
+                  </div>
+                </div>
+
+                {/* Scannable QR Code */}
+                <div className="shrink-0 bg-white p-1 rounded border border-slate-300 flex flex-col items-center">
+                  <svg
+                    viewBox={`0 0 ${qrSvg.viewBoxSize} ${qrSvg.viewBoxSize}`}
+                    className="w-[54px] h-[54px]"
+                    shapeRendering="crispEdges"
+                    aria-label={`QR Code ${qrTargetUrl}`}
+                  >
                     <rect
-                      key={idx}
-                      x={bar.x}
+                      x={0}
                       y={0}
-                      width={bar.w}
-                      height={32}
-                      fill="#0f172a"
+                      width={qrSvg.viewBoxSize}
+                      height={qrSvg.viewBoxSize}
+                      fill="#ffffff"
                     />
-                  ))}
-                </svg>
-                <div className="font-mono text-[11px] font-black tracking-widest text-[#016831]">
-                  {trackingNumber}
+                    <path d={qrSvg.pathD} fill="#000000" />
+                  </svg>
+                  <span className="text-[7px] font-bold text-slate-600 leading-none mt-0.5">
+                    {isCourierBooked ? 'STEADFAST QR' : 'TRACK QR'}
+                  </span>
                 </div>
               </div>
 
