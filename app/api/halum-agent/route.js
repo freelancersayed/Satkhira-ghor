@@ -283,8 +283,8 @@ export async function POST(request) {
     ) {
       reply =
         liveDelivery.freeDeliveryEnabled !== false
-          ? `হালুম! খুব সোজা ও সাশ্রয়ী নিয়ম: সারাদেশে ক্যাশ অন ডেলিভারিতে পণ্য পৌঁছানো হয়! 🚚 সাতক্ষীরার ভেতরে ডেলিভারি চার্জ মাত্র ৳${liveDelivery.insideSatkhira}, সাতক্ষীরার বাইরে অন্যান্য জেলায় ৳${liveDelivery.outsideSatkhira}। আর মোট অর্ডার ৳${liveDelivery.freeDeliveryThreshold} বা তার বেশি হলে পুরো ডেলিভারি একদম ফ্রি!`
-          : `হালুম! খুব সোজা ও সাশ্রয়ী নিয়ম: সারাদেশে ক্যাশ অন ডেলিভারিতে পণ্য পৌঁছানো হয়! 🚚 সাতক্ষীরার ভেতরে ডেলিভারি চার্জ ৳${liveDelivery.insideSatkhira}, সাতক্ষীরার বাইরে অন্যান্য জেলায় ৳${liveDelivery.outsideSatkhira}।`;
+          ? `হালুম! খুব সোজা নিয়ম: সাতক্ষীরার ভেতরে প্রথম ১ কেজি ৳${liveDelivery.insideSatkhira}, সাতক্ষীরার বাইরে সারা দেশে ৳${liveDelivery.outsideSatkhira}${liveDelivery.autoCourierPricingEnabled ? ` (১ কেজির বেশি প্রতি কেজিতে +৳${liveDelivery.extraKgCharge})` : ''}।${liveDelivery.codFeeEnabled ? ` COD-তে ${liveDelivery.codFeePercent}% কুরিয়ার ফি যোগ হয় (বিকাশ/নগদে নেই)।` : ''} আর মোট অর্ডার ৳${liveDelivery.freeDeliveryThreshold}+ হলে ডেলিভারি চার্জ ফ্রি!`
+          : `হালুম! খুব সোজা নিয়ম: সাতক্ষীরার ভেতরে প্রথম ১ কেজি ৳${liveDelivery.insideSatkhira}, সাতক্ষীরার বাইরে সারা দেশে ৳${liveDelivery.outsideSatkhira}${liveDelivery.autoCourierPricingEnabled ? ` (১ কেজির বেশি প্রতি কেজিতে +৳${liveDelivery.extraKgCharge})` : ''}।${liveDelivery.codFeeEnabled ? ` ক্যাশ অন ডেলিভারিতে ${liveDelivery.codFeePercent}% কুরিয়ার ফি যোগ হয় (বিকাশ/নগদে কোনো COD ফি নেই)।` : ''}`;
       recommendedProducts = getCombosOrOffers(liveProducts, 2);
       quickReplies = ['স্পেশাল কম্বো দেখতে চাই', 'অর্ডার করতে চাই', 'হেল্পলাইন নম্বর দাও'];
       characterState = 'talking';

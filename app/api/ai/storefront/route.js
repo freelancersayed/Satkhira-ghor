@@ -34,7 +34,7 @@ CURRENT LIVE STORE DATA (Authoritative real-time database values — ALWAYS use 
       ? `সক্রিয় — শুধুমাত্র ৳${d.freeDeliveryThreshold} বা তার বেশি টাকার অর্ডারে সারা দেশে সম্পূর্ণ ফ্রি ডেলিভারি। (এর বাইরে আর কোনো পুরোনো ১,৪৯৯ বা ২,০০০ টাকার ফ্রি ডেলিভারি অফার নেই।)`
       : `বর্তমানে বন্ধ আছে (কোনো অর্ডারেই এখন ফ্রি ডেলিভারি দেওয়া হচ্ছে না; সব অর্ডারেই স্বাভাবিক ডেলিভারি চার্জ প্রযোজ্য)।`
   }
-- Delivery Charges: সাতক্ষীরার ভেতরে ৳${d.insideSatkhira} (২৪ ঘণ্টায়), সাতক্ষীরার বাইরে সারা দেশে ৳${d.outsideSatkhira} (২-৩ দিনে)।
+- Delivery Charges: সাতক্ষীরার ভেতরে ৳${d.insideSatkhira} (২৪ ঘণ্টায়), সাতক্ষীরার বাইরে সারা দেশে ৳${d.outsideSatkhira} (প্রথম ১ কেজি, ২-৩ দিনে)${d.autoCourierPricingEnabled ? `, এবং ১ কেজির বেশি প্রতি অতিরিক্ত কেজিতে +৳${d.extraKgCharge}` : ''}।${d.codFeeEnabled ? ` ক্যাশ অন ডেলিভারি (COD) নিলে কুরিয়ার ${d.codFeePercent}% COD ফি যোগ হবে (বিকাশ/নগদে কোনো COD ফি নেই)।` : ''}
 - Payment Methods: ক্যাশ অন ডেলিভারি (COD), বিকাশ (${d.bkashType}: ${d.bkashNumber}), নগদ (${d.nagadType}: ${d.nagadNumber})।
 - Active Coupons: ${couponsSummary}
 - Flash Sale Status: ${flashSummary}

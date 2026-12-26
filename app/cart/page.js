@@ -275,15 +275,18 @@ export default function CartPage() {
   const subtotal = getTotalPrice();
   const totals = calculateOrderTotals({
     subtotal,
+    items,
     district: formData.district,
     city: formData.city,
     discount,
+    paymentMethod: formData.paymentMethod,
     settings: content?.settings,
   });
 
   const isFreeDelivery = totals.isFreeDelivery;
   const isInsideSatkhira = totals.isInsideSatkhira;
   const deliveryCharge = totals.deliveryCharge;
+  const codCharge = totals.codCharge || 0;
   const total = totals.total;
   const remainingForFree = totals.remainingForFree;
 
@@ -875,9 +878,13 @@ export default function CartPage() {
                             {isInsideSatkhira && <Check className="w-3.5 h-3.5 text-[#016831]" />}
                           </div>
                           <div className="text-[11px] font-bold text-[#016831] mt-0.5">
-                            {isFreeDelivery ? 'ফ্রি ডেলিভারি' : `চার্জ: ৳${toBanglaNum(activeDeliveryConfig.insideSatkhira || 70)}`}
+                            {isFreeDelivery
+                              ? 'ফ্রি ডেলিভারি'
+                              : `চার্জ: ৳${toBanglaNum(totals.insideCharge)}`}
                           </div>
-                          <span className="text-[10px] text-stone-500 block">হোম ডেলিভারি (২৪ ঘণ্টা)</span>
+                          <span className="text-[10px] text-stone-500 block">
+                            হোম ডেলিভারি ({toBanglaNum(totals.totalWeightKg || 0.5)} কেজি)
+                          </span>
                         </div>
 
                         {/* Outside Satkhira Card */}
@@ -893,9 +900,13 @@ export default function CartPage() {
                             {!isInsideSatkhira && <Check className="w-3.5 h-3.5 text-[#016831]" />}
                           </div>
                           <div className="text-[11px] font-bold text-[#016831] mt-0.5">
-                            {isFreeDelivery ? 'ফ্রি ডেলিভারি' : `চার্জ: ৳${toBanglaNum(activeDeliveryConfig.outsideSatkhira || 120)}`}
+                            {isFreeDelivery
+                              ? 'ফ্রি ডেলিভারি'
+                              : `চার্জ: ৳${toBanglaNum(totals.outsideCharge)}`}
                           </div>
-                          <span className="text-[10px] text-stone-500 block">কুরিয়ার ডেলিভারি (২-৩ দিন)</span>
+                          <span className="text-[10px] text-stone-500 block">
+                            কুরিয়ার ({toBanglaNum(totals.totalWeightKg || 0.5)} কেজি, ২-৩ দিন)
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -987,7 +998,9 @@ export default function CartPage() {
                             <span className="text-xs font-bold text-stone-800">ক্যাশ অন ডেলিভারি</span>
                           </div>
                           <p className="text-[10px] text-stone-500 mt-0.5 leading-snug">
-                            পণ্য পেয়ে টাকা পরিশোধ
+                            {totals.codFeeEnabled
+                              ? `পণ্য পেয়ে পরিশোধ (+${toBanglaNum(totals.codFeePercent || 1)}% COD ফি)`
+                              : 'পণ্য পেয়ে টাকা পরিশোধ'}
                           </p>
                         </div>
                       </div>
@@ -1317,7 +1330,10 @@ export default function CartPage() {
                     )}
 
                     <div className="flex justify-between text-stone-600">
-                      <span>ডেলিভারি চার্জ ({isInsideSatkhira ? 'সাতক্ষীরার ভেতরে' : 'সাতক্ষীরার বাইরে'}):</span>
+                      <span>
+                        ডেলিভারি চার্জ ({isInsideSatkhira ? 'সাতক্ষীরার ভেতরে' : 'সাতক্ষীরার বাইরে'}
+                        {totals.totalWeightKg > 0 ? `, ~${toBanglaNum(totals.totalWeightKg)} কেজি` : ''}):
+                      </span>
                       <span>
                         {isFreeDelivery ? (
                           <strong className="text-emerald-700 font-bold">ফ্রি</strong>
@@ -1326,6 +1342,13 @@ export default function CartPage() {
                         )}
                       </span>
                     </div>
+
+                    {codCharge > 0 && (
+                      <div className="flex justify-between text-amber-800 font-medium">
+                        <span>ক্যাশ অন ডেলিভারি ফি ({toBanglaNum(totals.codFeePercent || 1)}%):</span>
+                        <span className="font-semibold">৳{toBanglaNum(codCharge)}</span>
+                      </div>
+                    )}
 
                     <div className="flex justify-between text-base font-black text-[#016831] pt-2 border-t border-[#E8E2D5]">
                       <span>সর্বমোট প্রদেয়:</span>

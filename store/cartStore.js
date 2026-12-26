@@ -42,6 +42,8 @@ export const useCartStore = create(
             updatedItems = [...state.items];
             updatedItems[existingItemIndex] = {
               ...updatedItems[existingItemIndex],
+              weight: updatedItems[existingItemIndex].weight || product.weight || '',
+              unit: updatedItems[existingItemIndex].unit || product.unit || '',
               quantity: updatedItems[existingItemIndex].quantity + quantity,
             };
           } else {
@@ -54,6 +56,7 @@ export const useCartStore = create(
               originalPrice: product.originalPrice ? Number(product.originalPrice) : null,
               image: product.image,
               unit: product.unit,
+              weight: product.weight || '',
               quantity: quantity,
               stock: product.stock,
             };

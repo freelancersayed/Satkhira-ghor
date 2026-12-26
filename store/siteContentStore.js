@@ -91,11 +91,15 @@ const defaultContent = {
     email: 'satkhiraghor@gmail.com',
     supportTime: 'সকাল ৯:০০ - রাত ১০:০০',
 
-    // Delivery & Free Shipping Offer
+    // Delivery & Free Shipping Offer + Courier Auto-Pricing
     freeDeliveryEnabled: true,
     freeDeliveryThreshold: 1499,
+    autoCourierPricingEnabled: true,
     insideSatkhiraCharge: 70,
-    outsideSatkhiraCharge: 120,
+    outsideSatkhiraCharge: 135,
+    extraKgCharge: 20,
+    codFeeEnabled: true,
+    codFeePercent: 1,
 
     // Store Info & Social
     storeAddress: 'শ্যামনগর রোড, সাতক্ষীরা সদর',

@@ -55,9 +55,11 @@ export default function CartDrawer() {
   const totalPrice = getTotalPrice();
   const totals = calculateOrderTotals({
     subtotal: totalPrice,
+    items,
     district: 'সাতক্ষীরা',
     city: 'সাতক্ষীরা',
     discount: 0,
+    paymentMethod: 'cod',
     settings: content?.settings,
   });
 
@@ -129,8 +131,11 @@ export default function CartDrawer() {
             </div>
           </div>
         ) : (
-          <div className="bg-[#FDFBF7] px-5 py-2.5 border-b border-[#E8E2D5] text-xs text-slate-700 flex items-center justify-between">
-            <span>ডেলিভারি চার্জ:</span>
+          <div className="bg-[#FDFBF7] px-5 py-2.5 border-b border-[#E8E2D5] text-xs text-slate-700 flex items-center justify-between gap-2">
+            <span>
+              ডেলিভারি চার্জ
+              {totals.totalWeightKg > 0 ? ` (${totals.totalWeightKg} কেজি)` : ''}:
+            </span>
             <span className="font-bold text-[#016831]">
               সাতক্ষীরা ৳{totals.insideCharge} • সারাদেশ ৳{totals.outsideCharge}
             </span>
@@ -226,7 +231,10 @@ export default function CartDrawer() {
                 <span className="font-semibold text-[#016831]">৳{totalPrice}</span>
               </div>
               <div className="flex justify-between text-xs text-[#4B5563]">
-                <span>ডেলিভারি চার্জ</span>
+                <span>
+                  ডেলিভারি চার্জ
+                  {totals.totalWeightKg > 0 ? ` (${totals.totalWeightKg} কেজি)` : ''}
+                </span>
                 <span>
                   {totals.isFreeDelivery ? (
                     <strong className="text-emerald-800 font-bold">ফ্রি ডেলিভারি</strong>
@@ -235,6 +243,12 @@ export default function CartDrawer() {
                   )}
                 </span>
               </div>
+              {totals.codCharge > 0 && (
+                <div className="flex justify-between text-xs text-amber-800">
+                  <span>COD চার্জ ({totals.codFeePercent}% - বিকাশ/নগদে ০৳)</span>
+                  <span className="font-semibold">৳{totals.codCharge}</span>
+                </div>
+              )}
               <div className="flex justify-between text-sm font-bold text-[#016831] pt-2 border-t border-[#E8E2D5]">
                 <span>সর্বমোট</span>
                 <span className="text-[#B45309] text-base">

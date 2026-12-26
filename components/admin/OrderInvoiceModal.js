@@ -83,12 +83,12 @@ export default function OrderInvoiceModal({ order, onClose }) {
 
   const formattedDate = order.createdAt
     ? new Date(order.createdAt).toLocaleDateString('bn-BD', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
     : 'আজ';
 
   const currentDomain =
@@ -255,11 +255,10 @@ export default function OrderInvoiceModal({ order, onClose }) {
                 <button
                   type="button"
                   onClick={() => setPrintMode('invoice')}
-                  className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                    printMode === 'invoice'
-                      ? 'bg-[#F59E0B] text-slate-950 shadow-sm'
-                      : 'text-white hover:bg-white/10'
-                  }`}
+                  className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${printMode === 'invoice'
+                    ? 'bg-[#F59E0B] text-slate-950 shadow-sm'
+                    : 'text-white hover:bg-white/10'
+                    }`}
                 >
                   <FileText className="w-3.5 h-3.5" />
                   <span>ক্যাশ মেমো / ভাউচার</span>
@@ -267,11 +266,10 @@ export default function OrderInvoiceModal({ order, onClose }) {
                 <button
                   type="button"
                   onClick={() => setPrintMode('shipping_label')}
-                  className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                    printMode === 'shipping_label'
-                      ? 'bg-[#F59E0B] text-slate-950 shadow-sm'
-                      : 'text-white hover:bg-white/10'
-                  }`}
+                  className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${printMode === 'shipping_label'
+                    ? 'bg-[#F59E0B] text-slate-950 shadow-sm'
+                    : 'text-white hover:bg-white/10'
+                    }`}
                 >
                   <Tag className="w-3.5 h-3.5" />
                   <span>কুরিয়ার লেবেল (৪×৬)</span>
@@ -284,22 +282,20 @@ export default function OrderInvoiceModal({ order, onClose }) {
                   <button
                     type="button"
                     onClick={() => setInvoicePaper('a4')}
-                    className={`px-2.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
-                      invoicePaper === 'a4'
-                        ? 'bg-white text-[#014D24]'
-                        : 'text-emerald-100 hover:bg-white/10'
-                    }`}
+                    className={`px-2.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${invoicePaper === 'a4'
+                      ? 'bg-white text-[#014D24]'
+                      : 'text-emerald-100 hover:bg-white/10'
+                      }`}
                   >
                     A4 পেজ
                   </button>
                   <button
                     type="button"
                     onClick={() => setInvoicePaper('a5')}
-                    className={`px-2.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
-                      invoicePaper === 'a5'
-                        ? 'bg-white text-[#014D24]'
-                        : 'text-emerald-100 hover:bg-white/10'
-                    }`}
+                    className={`px-2.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${invoicePaper === 'a5'
+                      ? 'bg-white text-[#014D24]'
+                      : 'text-emerald-100 hover:bg-white/10'
+                      }`}
                   >
                     A5 (হাফ পেজ)
                   </button>
@@ -309,22 +305,20 @@ export default function OrderInvoiceModal({ order, onClose }) {
                   <button
                     type="button"
                     onClick={() => setLabelPaper('label_4x6')}
-                    className={`px-2.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
-                      labelPaper === 'label_4x6'
-                        ? 'bg-white text-[#014D24]'
-                        : 'text-emerald-100 hover:bg-white/10'
-                    }`}
+                    className={`px-2.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${labelPaper === 'label_4x6'
+                      ? 'bg-white text-[#014D24]'
+                      : 'text-emerald-100 hover:bg-white/10'
+                      }`}
                   >
                     ৪×৬ থার্মাল (100×150mm)
                   </button>
                   <button
                     type="button"
                     onClick={() => setLabelPaper('label_on_a4')}
-                    className={`px-2.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
-                      labelPaper === 'label_on_a4'
-                        ? 'bg-white text-[#014D24]'
-                        : 'text-emerald-100 hover:bg-white/10'
-                    }`}
+                    className={`px-2.5 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${labelPaper === 'label_on_a4'
+                      ? 'bg-white text-[#014D24]'
+                      : 'text-emerald-100 hover:bg-white/10'
+                      }`}
                   >
                     A4 পেজে ৪×৬ কাটিং
                   </button>
@@ -346,31 +340,27 @@ export default function OrderInvoiceModal({ order, onClose }) {
         {/* ================= OPTION 1: FULL CUSTOMER INVOICE / VOUCHER ================= */}
         {printMode === 'invoice' && (
           <div
-            className={`bg-white text-slate-900 print-area mx-auto w-full ${
-              isCompactInvoice
-                ? 'p-4 sm:p-5 space-y-3.5 text-[11px] max-w-lg'
-                : 'p-5 sm:p-8 space-y-5 text-xs'
-            }`}
+            className={`bg-white text-slate-900 print-area mx-auto w-full ${isCompactInvoice
+              ? 'p-4 sm:p-5 space-y-3.5 text-[11px] max-w-lg'
+              : 'p-5 sm:p-8 space-y-5 text-xs'
+              }`}
           >
             {/* Brand Header */}
             <div
-              className={`flex justify-between items-start border-b-2 border-[#016831] print-avoid-break ${
-                isCompactInvoice ? 'pb-3' : 'pb-4'
-              }`}
+              className={`flex justify-between items-start border-b-2 border-[#016831] print-avoid-break ${isCompactInvoice ? 'pb-3' : 'pb-4'
+                }`}
             >
               <div className="flex items-center gap-3">
                 <div
-                  className={`${
-                    isCompactInvoice ? 'w-11 h-11 text-2xl' : 'w-14 h-14 text-3xl'
-                  } rounded-2xl bg-[#016831] flex items-center justify-center text-[#F59E0B] font-serif font-black shadow-sm shrink-0`}
+                  className={`${isCompactInvoice ? 'w-11 h-11 text-2xl' : 'w-14 h-14 text-3xl'
+                    } rounded-2xl bg-[#016831] flex items-center justify-center text-[#F59E0B] font-serif font-black shadow-sm shrink-0`}
                 >
                   স
                 </div>
                 <div>
                   <h1
-                    className={`${
-                      isCompactInvoice ? 'text-xl' : 'text-2xl'
-                    } font-black text-[#016831] tracking-tight leading-tight`}
+                    className={`${isCompactInvoice ? 'text-xl' : 'text-2xl'
+                      } font-black text-[#016831] tracking-tight leading-tight`}
                   >
                     সাতক্ষীরা ঘর
                   </h1>
@@ -396,15 +386,13 @@ export default function OrderInvoiceModal({ order, onClose }) {
 
             {/* Shipping Addresses Box */}
             <div
-              className={`grid grid-cols-1 sm:grid-cols-2 print-grid-2 print-avoid-break ${
-                isCompactInvoice ? 'gap-2.5' : 'gap-4'
-              }`}
+              className={`grid grid-cols-1 sm:grid-cols-2 print-grid-2 print-avoid-break ${isCompactInvoice ? 'gap-2.5' : 'gap-4'
+                }`}
             >
               {/* Delivery To */}
               <div
-                className={`border-2 border-[#016831] rounded-2xl bg-[#FDFBF7] space-y-1.5 relative ${
-                  isCompactInvoice ? 'p-3' : 'p-4'
-                }`}
+                className={`border-2 border-[#016831] rounded-2xl bg-[#FDFBF7] space-y-1.5 relative ${isCompactInvoice ? 'p-3' : 'p-4'
+                  }`}
               >
                 <div className="absolute top-0 right-0 bg-[#016831] text-white text-[9px] font-black px-2.5 py-0.5 rounded-bl-xl uppercase">
                   প্রাপক (Delivery To)
@@ -412,9 +400,8 @@ export default function OrderInvoiceModal({ order, onClose }) {
                 <div>
                   <span className="text-[10px] text-gray-500">গ্রাহকের নাম:</span>
                   <h2
-                    className={`${
-                      isCompactInvoice ? 'text-sm' : 'text-base'
-                    } font-black text-[#016831]`}
+                    className={`${isCompactInvoice ? 'text-sm' : 'text-base'
+                      } font-black text-[#016831]`}
                   >
                     {order.customer?.name}
                   </h2>
@@ -444,9 +431,8 @@ export default function OrderInvoiceModal({ order, onClose }) {
 
               {/* Sent From */}
               <div
-                className={`border border-gray-300 rounded-2xl space-y-1.5 bg-gray-50/70 ${
-                  isCompactInvoice ? 'p-3' : 'p-4'
-                }`}
+                className={`border border-gray-300 rounded-2xl space-y-1.5 bg-gray-50/70 ${isCompactInvoice ? 'p-3' : 'p-4'
+                  }`}
               >
                 <div className="text-[10px] font-black text-[#016831] uppercase tracking-wider">
                   প্রেরক (Sender / Brand Office)
@@ -530,11 +516,10 @@ export default function OrderInvoiceModal({ order, onClose }) {
                 <div>
                   পেমেন্ট স্ট্যাটাস:{' '}
                   <span
-                    className={`font-bold ${
-                      order.paymentStatus === 'paid'
-                        ? 'text-emerald-700'
-                        : 'text-amber-700'
-                    }`}
+                    className={`font-bold ${order.paymentStatus === 'paid'
+                      ? 'text-emerald-700'
+                      : 'text-amber-700'
+                      }`}
                   >
                     {order.paymentStatus === 'paid'
                       ? 'পরিশোধিত (Paid)'
@@ -575,17 +560,28 @@ export default function OrderInvoiceModal({ order, onClose }) {
                   </div>
                 )}
                 <div className="flex justify-between gap-4">
-                  <span className="text-gray-600">ডেলিভারি চার্জ:</span>
+                  <span className="text-gray-600">
+                    ডেলিভারি চার্জ
+                    {Number(order.totalWeightKg || 0) > 0
+                      ? ` (${order.totalWeightKg} কেজি)`
+                      : ''}
+                    :
+                  </span>
                   <span className="font-mono font-semibold">
                     {Number(order.deliveryFee || 0) === 0
                       ? 'ফ্রি (৳০)'
                       : `৳${order.deliveryFee}`}
                   </span>
                 </div>
+                {Number(order.codCharge || 0) > 0 && (
+                  <div className="flex justify-between gap-4 text-amber-800">
+                    <span>COD চার্জ (১%):</span>
+                    <span className="font-mono font-semibold">৳{order.codCharge}</span>
+                  </div>
+                )}
                 <div
-                  className={`flex justify-between gap-4 font-black text-[#016831] pt-1.5 border-t border-gray-300 ${
-                    isCompactInvoice ? 'text-sm' : 'text-base'
-                  }`}
+                  className={`flex justify-between gap-4 font-black text-[#016831] pt-1.5 border-t border-gray-300 ${isCompactInvoice ? 'text-sm' : 'text-base'
+                    }`}
                 >
                   <span>সর্বমোট:</span>
                   <span className="font-mono">৳{order.totalAmount}</span>
@@ -604,11 +600,10 @@ export default function OrderInvoiceModal({ order, onClose }) {
         {printMode === 'shipping_label' && (
           <div className="p-4 sm:p-6 bg-white print-area flex justify-center">
             <div
-              className={`border-[3px] ${
-                labelPaper === 'label_on_a4'
-                  ? 'border-dashed border-slate-900 shipping-label-on-a4'
-                  : 'border-slate-950 shipping-label-4x6'
-              } rounded-xl p-3.5 w-full max-w-[378px] space-y-2.5 text-slate-950 font-sans bg-white`}
+              className={`border-[3px] ${labelPaper === 'label_on_a4'
+                ? 'border-dashed border-slate-900 shipping-label-on-a4'
+                : 'border-slate-950 shipping-label-4x6'
+                } rounded-xl p-3.5 w-full max-w-[378px] space-y-2.5 text-slate-950 font-sans bg-white`}
             >
               {/* Header */}
               <div className="flex justify-between items-start border-b-2 border-slate-950 pb-2 gap-2">
@@ -713,8 +708,10 @@ export default function OrderInvoiceModal({ order, onClose }) {
                 <div className="text-right">
                   <strong>তারিখ:</strong> {formattedDate.split(',')[0]}
                   <br />
-                  <strong>পণ্য:</strong> {totalQty} টি আইটেম (
-                  {order.items?.length || 1} ধরন)
+                  <strong>পণ্য:</strong> {totalQty} টি আইটেম
+                  {Number(order.totalWeightKg || 0) > 0
+                    ? ` • ${order.totalWeightKg} কেজি`
+                    : ''}
                   <br />
                   <strong className="truncate inline-block max-w-full">
                     {order.items

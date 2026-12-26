@@ -10,7 +10,7 @@ import { getSessionUser, requireStaffOrAdmin } from '@/lib/auth';
 import { extractClientIp, getIpGeoInfo } from '@/lib/geo';
 import { checkCourierHistoryAndFraud } from '@/lib/courierFraudCheck';
 import { sanitizeBase64, invalidateCache } from '@/lib/performance';
-import { deliveryConfig } from '@/lib/deliveryConfig';
+import { calculateOrderTotals } from '@/lib/deliveryConfig';
 import { sendNewOrderPushNotification } from '@/lib/webPush';
 
 export const dynamic = 'force-dynamic';
@@ -154,6 +154,7 @@ export async function POST(request) {
           price: authoritativePrice,
           quantity,
           unit: dbProduct.unit || item.unit || '',
+          weight: dbProduct.weight || item.weight || '',
           image: safeImage,
         });
 
@@ -177,6 +178,7 @@ export async function POST(request) {
           price: fallbackPrice,
           quantity,
           unit: item.unit || '',
+          weight: item.weight || '',
           image: safeImage,
         });
       }
@@ -215,55 +217,34 @@ export async function POST(request) {
     verifiedDiscount = Math.min(verifiedDiscount, verifiedSubtotal);
     const subtotalAfterDiscount = Math.max(0, verifiedSubtotal - verifiedDiscount);
 
-    // 6. Server-Side Authoritative Delivery Fee Engine (Dynamic Admin Settings Aware)
-    let freeDeliveryEnabled = deliveryConfig.freeDeliveryEnabled !== false;
-    let dynamicThreshold = deliveryConfig.freeDeliveryThreshold;
-    let dynamicInside = deliveryConfig.insideSatkhira || 70;
-    let dynamicOutside = deliveryConfig.outsideSatkhira || 120;
-
+    // 6. Server-Side Authoritative Weight + Zone + 1% COD Courier Pricing Engine
+    let liveSettings = {};
     try {
       const settingsDoc = await SiteContent.findOne({ key: 'settings' }).lean();
       if (settingsDoc && settingsDoc.data) {
-        if (settingsDoc.data.freeDeliveryEnabled !== undefined) {
-          freeDeliveryEnabled = Boolean(settingsDoc.data.freeDeliveryEnabled);
-        }
-        if (settingsDoc.data.freeDeliveryThreshold !== undefined && settingsDoc.data.freeDeliveryThreshold !== '') {
-          const parsed = Number(settingsDoc.data.freeDeliveryThreshold);
-          if (!isNaN(parsed)) dynamicThreshold = parsed;
-        }
-        if (settingsDoc.data.insideSatkhiraCharge !== undefined && settingsDoc.data.insideSatkhiraCharge !== '') {
-          const parsed = Number(settingsDoc.data.insideSatkhiraCharge);
-          if (!isNaN(parsed)) dynamicInside = parsed;
-        }
-        if (settingsDoc.data.outsideSatkhiraCharge !== undefined && settingsDoc.data.outsideSatkhiraCharge !== '') {
-          const parsed = Number(settingsDoc.data.outsideSatkhiraCharge);
-          if (!isNaN(parsed)) dynamicOutside = parsed;
-        }
+        liveSettings = settingsDoc.data;
       }
     } catch (e) {
-      // fallback to deliveryConfig
+      // fallback to default deliveryConfig
     }
 
-    const isFreeDelivery =
-      freeDeliveryEnabled &&
-      subtotalAfterDiscount >= dynamicThreshold &&
-      subtotalAfterDiscount > 0;
     const customerCity = (customer.city || 'সাতক্ষীরা').trim();
     const customerDistrict = (customer.district || '').trim();
-    const isInsideSatkhira =
-      customerDistrict.includes('সাতক্ষীরা') ||
-      customerCity === 'সাতক্ষীরা' ||
-      customerCity === 'সাতক্ষীরার ভেতরে' ||
-      customerCity.toLowerCase().includes('satkhira') ||
-      customerCity.includes('সাতক্ষীরা');
 
-    const verifiedDeliveryFee = isFreeDelivery
-      ? 0
-      : isInsideSatkhira
-        ? dynamicInside
-        : dynamicOutside;
+    const orderTotals = calculateOrderTotals({
+      subtotal: verifiedSubtotal,
+      items: sanitizedItems,
+      district: customerDistrict,
+      city: customerCity,
+      discount: verifiedDiscount,
+      paymentMethod,
+      settings: liveSettings,
+    });
 
-    const totalAmount = subtotalAfterDiscount + verifiedDeliveryFee;
+    const verifiedDeliveryFee = orderTotals.deliveryCharge;
+    const verifiedCodCharge = orderTotals.codCharge;
+    const totalWeightKg = orderTotals.totalWeightKg;
+    const totalAmount = orderTotals.total;
 
     // 7. Customer Session Check
     const session = await getSessionUser(request);
@@ -300,6 +281,8 @@ export async function POST(request) {
       items: sanitizedItems,
       subtotal: subtotalAfterDiscount,
       deliveryFee: verifiedDeliveryFee,
+      codCharge: verifiedCodCharge,
+      totalWeightKg,
       totalAmount,
       paymentMethod,
       paymentStatus: 'unpaid',

@@ -187,11 +187,21 @@ export default function OrderConfirmationPage({ params }) {
           )}
 
           <div className="flex justify-between pt-2 border-t border-[#E8E2D5] text-xs">
-            <span className="text-stone-500">ডেলিভারি চার্জ:</span>
+            <span className="text-stone-500">
+              ডেলিভারি চার্জ
+              {Number(order.totalWeightKg || 0) > 0 ? ` (${order.totalWeightKg} কেজি)` : ''}:
+            </span>
             <span className="font-bold text-stone-700">
               {order.deliveryFee === 0 ? 'ফ্রি ডেলিভারি' : `৳${order.deliveryFee}`}
             </span>
           </div>
+
+          {Number(order.codCharge || 0) > 0 && (
+            <div className="flex justify-between text-xs text-amber-800">
+              <span>COD চার্জ (১%):</span>
+              <span className="font-bold">৳{toBanglaNum(order.codCharge)}</span>
+            </div>
+          )}
 
           <div className="flex justify-between pt-1.5 border-t border-[#E8E2D5] font-black text-sm text-[#016831]">
             <span>সর্বমোট প্রদেয়:</span>

@@ -46,11 +46,15 @@ export const DEFAULT_SETTINGS = {
   email: 'satkhiraghor@gmail.com',
   supportTime: 'সকাল ৯:০০ - রাত ১০:০০ (প্রতিদিন)',
 
-  // Delivery & Free Shipping Thresholds
+  // Delivery & Free Shipping Thresholds + Automated Courier Weight & COD Pricing
   freeDeliveryEnabled: true,
   freeDeliveryThreshold: 1499,
+  autoCourierPricingEnabled: true,
   insideSatkhiraCharge: 70,
-  outsideSatkhiraCharge: 120,
+  outsideSatkhiraCharge: 135,
+  extraKgCharge: 20,
+  codFeeEnabled: true,
+  codFeePercent: 1,
 
   // Physical Location & Social Media Links
   storeAddress: 'শ্যামনগর রোড, সাতক্ষীরা সদর',
@@ -95,6 +99,7 @@ export default function AdminSettingsView({ showNotification }) {
   const [copiedTest, setCopiedTest] = useState('');
   const [previewMethod, setPreviewMethod] = useState('bkash');
   const [simCartAmount, setSimCartAmount] = useState(1200);
+  const [simWeightKg, setSimWeightKg] = useState(1);
 
   // Steadfast Courier Live API Integration State
   const [steadfast, setSteadfast] = useState({
@@ -288,9 +293,19 @@ export default function AdminSettingsView({ showNotification }) {
   // Live simulation variables
   const freeOfferEnabled = formState.freeDeliveryEnabled !== false;
   const thresholdNum = Number(formState.freeDeliveryThreshold) || 1499;
+  const autoWeightOn = formState.autoCourierPricingEnabled !== false;
+  const extraKgChargeNum =
+    formState.extraKgCharge !== undefined && formState.extraKgCharge !== ''
+      ? Number(formState.extraKgCharge)
+      : 20;
+  const simExtraKgs = autoWeightOn && simWeightKg > 1 ? Math.max(0, Math.ceil(simWeightKg - 0.0001) - 1) : 0;
+  const simWeightExtra = autoWeightOn ? simExtraKgs * extraKgChargeNum : 0;
   const isFreeSim = freeOfferEnabled && simCartAmount >= thresholdNum;
-  const insideChargeNum = Number(formState.insideSatkhiraCharge) || 70;
-  const outsideChargeNum = Number(formState.outsideSatkhiraCharge) || 120;
+  const insideChargeNum = (Number(formState.insideSatkhiraCharge) || 70) + simWeightExtra;
+  const outsideChargeNum = (Number(formState.outsideSatkhiraCharge) || 135) + simWeightExtra;
+  const codFeeOn = formState.codFeeEnabled !== false;
+  const codPctNum = Number(formState.codFeePercent ?? 1) || 1;
+  const simCodFeeOut = codFeeOn ? Math.round(((simCartAmount + (isFreeSim ? 0 : outsideChargeNum)) * codPctNum) / 100) : 0;
 
   return (
     <div className="space-y-6 pb-20 sm:pb-8 animate-fadeIn">
@@ -706,13 +721,91 @@ export default function AdminSettingsView({ showNotification }) {
                       min="0"
                       value={formState.outsideSatkhiraCharge}
                       onChange={(e) => handleChange('outsideSatkhiraCharge', e.target.value)}
-                      placeholder="120"
+                      placeholder="135"
                       className="w-full px-3 py-1.5 rounded-xl bg-white border border-stone-300 font-mono text-xs sm:text-sm font-bold text-stone-900 focus:outline-none focus:border-[#016831]"
                     />
                   </div>
                   <span className="text-[10px] text-stone-500 block">
-                    কুরিয়ার ডেলিভারি (২-৩ দিন)
+                    প্রথম ১ কেজি বেস চার্জ (Steadfast রেট: ৳১৩৫)
                   </span>
+                </div>
+              </div>
+
+              {/* Automated Weight Surcharge & 1% COD Fee Engine */}
+              <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50/50 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-black text-stone-900 flex items-center gap-1.5">
+                      <Truck className="w-4 h-4 text-[#016831]" />
+                      <span>অটো ওজন ও ১% COD কুরিয়ার ক্যালকুলেটর (Steadfast রেট)</span>
+                    </h4>
+                    <p className="text-[11px] text-stone-600">
+                      কার্টের মোট ওজন ১ কেজির বেশি হলে এবং COD সিলেক্ট করলে অটোমেটিক কুরিয়ার চার্জ হিসাব হবে
+                    </p>
+                  </div>
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-[#016831]">
+                    <input
+                      type="checkbox"
+                      checked={formState.autoCourierPricingEnabled !== false}
+                      onChange={(e) => handleChange('autoCourierPricingEnabled', e.target.checked)}
+                      className="w-4 h-4 accent-[#016831] cursor-pointer"
+                    />
+                    <span>অটো ওজন রেট চালু</span>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3 rounded-xl bg-white border border-stone-200 space-y-1.5">
+                    <label className="block text-xs font-bold text-stone-800">
+                      প্রতি অতিরিক্ত কেজিতে চার্জ (৳ / কেজি)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-stone-500">+৳</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={formState.extraKgCharge ?? 20}
+                        onChange={(e) => handleChange('extraKgCharge', e.target.value)}
+                        placeholder="20"
+                        className="w-full px-3 py-1.5 rounded-xl bg-stone-50 border border-stone-300 font-mono text-xs font-bold text-stone-900 focus:outline-none focus:border-[#016831]"
+                      />
+                    </div>
+                    <span className="text-[10px] text-stone-500 block">
+                      ১ কেজির বেশি প্রতিটি কেজির জন্য যোগ হবে (Steadfast: +৳২০/কেজি)
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-white border border-stone-200 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-bold text-stone-800">
+                        COD চার্জ (% হারে)
+                      </label>
+                      <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-amber-800">
+                        <input
+                          type="checkbox"
+                          checked={formState.codFeeEnabled !== false}
+                          onChange={(e) => handleChange('codFeeEnabled', e.target.checked)}
+                          className="w-3.5 h-3.5 accent-[#016831] cursor-pointer"
+                        />
+                        <span>COD ফি চালু</span>
+                      </label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.5"
+                        value={formState.codFeePercent ?? 1}
+                        onChange={(e) => handleChange('codFeePercent', e.target.value)}
+                        placeholder="1"
+                        className="w-full px-3 py-1.5 rounded-xl bg-stone-50 border border-stone-300 font-mono text-xs font-bold text-stone-900 focus:outline-none focus:border-[#016831]"
+                      />
+                      <span className="text-xs font-bold text-stone-500">%</span>
+                    </div>
+                    <span className="text-[10px] text-stone-500 block">
+                      শুধু Cash on Delivery অর্ডারে যোগ হবে (বিকাশ/নগদে ০%)
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1460,6 +1553,25 @@ export default function AdminSettingsView({ showNotification }) {
                 <span>৳১,৫০০</span>
                 <span>৳৩,০০০</span>
               </div>
+
+              {/* Weight Slider for Courier Auto-Rate Simulator */}
+              <div className="pt-2 space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-stone-600">পার্সেল ওজন (Weight):</span>
+                  <span className="font-mono font-bold text-[#016831]">
+                    {toBanglaNum(simWeightKg)} কেজি
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0.5"
+                  max="5"
+                  step="0.5"
+                  value={simWeightKg}
+                  onChange={(e) => setSimWeightKg(Number(e.target.value))}
+                  className="w-full accent-[#FAB116] cursor-pointer"
+                />
+              </div>
             </div>
 
             {/* Simulation Status Card */}
@@ -1516,6 +1628,12 @@ export default function AdminSettingsView({ showNotification }) {
                     {isFreeSim ? 'ফ্রি' : `৳${outsideChargeNum}`}
                   </strong>
                 </div>
+                {codFeeOn && (
+                  <div className="col-span-2 text-amber-900 pt-0.5">
+                    COD ফি ({codPctNum}% সারাদেশে):{' '}
+                    <strong>+৳{simCodFeeOut}</strong>
+                  </div>
+                )}
               </div>
             </div>
           </div>

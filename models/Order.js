@@ -103,6 +103,14 @@ const OrderSchema = new mongoose.Schema(
       type: Number,
       default: 100,
     },
+    codCharge: {
+      type: Number,
+      default: 0,
+    },
+    totalWeightKg: {
+      type: Number,
+      default: 0,
+    },
     totalAmount: {
       type: Number,
       required: true,
