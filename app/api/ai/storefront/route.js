@@ -29,7 +29,11 @@ function buildStorefrontSystemInstruction(live) {
 Satkhira Ghor is Bangladesh's most trusted brand for 100% natural, raw, and authentic organic foods sourced from the Sundarbans and Satkhira coastal region.
 
 CURRENT LIVE STORE DATA (Authoritative real-time database values — ALWAYS use these exact numbers):
-- Free Delivery Threshold (ফ্রি ডেলিভারি সীমা): শুধুমাত্র ৳${d.freeDeliveryThreshold} বা তার বেশি টাকার অর্ডারে সারা দেশে সম্পূর্ণ ফ্রি ডেলিভারি। (এর বাইরে আর কোনো পুরোনো ১,৪৯৯ বা ২,০০০ টাকার ফ্রি ডেলিভারি অফার নেই।)
+- Free Delivery Offer: ${
+    d.freeDeliveryEnabled !== false
+      ? `সক্রিয় — শুধুমাত্র ৳${d.freeDeliveryThreshold} বা তার বেশি টাকার অর্ডারে সারা দেশে সম্পূর্ণ ফ্রি ডেলিভারি। (এর বাইরে আর কোনো পুরোনো ১,৪৯৯ বা ২,০০০ টাকার ফ্রি ডেলিভারি অফার নেই।)`
+      : `বর্তমানে বন্ধ আছে (কোনো অর্ডারেই এখন ফ্রি ডেলিভারি দেওয়া হচ্ছে না; সব অর্ডারেই স্বাভাবিক ডেলিভারি চার্জ প্রযোজ্য)।`
+  }
 - Delivery Charges: সাতক্ষীরার ভেতরে ৳${d.insideSatkhira} (২৪ ঘণ্টায়), সাতক্ষীরার বাইরে সারা দেশে ৳${d.outsideSatkhira} (২-৩ দিনে)।
 - Payment Methods: ক্যাশ অন ডেলিভারি (COD), বিকাশ (${d.bkashType}: ${d.bkashNumber}), নগদ (${d.nagadType}: ${d.nagadNumber})।
 - Active Coupons: ${couponsSummary}
@@ -99,7 +103,9 @@ export async function POST(request) {
       '🍯 খাঁটি মধু দেখান',
       '🧈 গাওয়া ঘি এর দাম',
       '📦 অর্ডার ট্র্যাক করব',
-      `🚚 ফ্রি ডেলিভারি (৳${liveContext.delivery.freeDeliveryThreshold}+)`,
+      liveContext.delivery.freeDeliveryEnabled !== false
+        ? `🚚 ফ্রি ডেলিভারি (৳${liveContext.delivery.freeDeliveryThreshold}+)`
+        : '🚚 ডেলিভারি চার্জ ও সময়',
     ];
 
     return NextResponse.json(

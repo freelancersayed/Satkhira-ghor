@@ -92,6 +92,7 @@ const defaultContent = {
     supportTime: 'সকাল ৯:০০ - রাত ১০:০০',
 
     // Delivery & Free Shipping Offer
+    freeDeliveryEnabled: true,
     freeDeliveryThreshold: 1499,
     insideSatkhiraCharge: 70,
     outsideSatkhiraCharge: 120,

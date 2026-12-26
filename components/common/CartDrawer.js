@@ -108,25 +108,34 @@ export default function CartDrawer() {
           </button>
         </div>
 
-        {/* Free Shipping Tracker */}
-        <div className="bg-[#F0FDF4] px-5 py-3 border-b border-[#DCFCE7]">
-          {remainingForFreeShipping > 0 ? (
-            <p className="text-xs text-[#014D24]">
-              আর মাত্র <strong className="text-[#B45309]">৳{remainingForFreeShipping}</strong> টাকার পণ্য অর্ডার করলেই পাচ্ছেন <strong className="text-[#016831]">ফ্রি ডেলিভারি!</strong>
-            </p>
-          ) : (
-            <p className="text-xs font-semibold text-[#016831] flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-[#F59E0B]" />
-              অভিনন্দন! আপনি পাচ্ছেন ফ্রি হোম ডেলিভারি!
-            </p>
-          )}
-          <div className="w-full bg-[#DCFCE7] h-1.5 rounded-full mt-2 overflow-hidden">
-            <div
-              className="bg-[#F59E0B] h-full transition-all duration-300 rounded-full"
-              style={{ width: `${progressToFreeShipping}%` }}
-            />
+        {/* Free Shipping Tracker (shown only while Free Delivery offer is ON) */}
+        {totals.freeDeliveryEnabled ? (
+          <div className="bg-[#F0FDF4] px-5 py-3 border-b border-[#DCFCE7]">
+            {remainingForFreeShipping > 0 ? (
+              <p className="text-xs text-[#014D24]">
+                আর মাত্র <strong className="text-[#B45309]">৳{remainingForFreeShipping}</strong> টাকার পণ্য অর্ডার করলেই পাচ্ছেন <strong className="text-[#016831]">ফ্রি ডেলিভারি!</strong>
+              </p>
+            ) : (
+              <p className="text-xs font-semibold text-[#016831] flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#F59E0B]" />
+                অভিনন্দন! আপনি পাচ্ছেন ফ্রি হোম ডেলিভারি!
+              </p>
+            )}
+            <div className="w-full bg-[#DCFCE7] h-1.5 rounded-full mt-2 overflow-hidden">
+              <div
+                className="bg-[#F59E0B] h-full transition-all duration-300 rounded-full"
+                style={{ width: `${progressToFreeShipping}%` }}
+              />
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="bg-[#FDFBF7] px-5 py-2.5 border-b border-[#E8E2D5] text-xs text-slate-700 flex items-center justify-between">
+            <span>ডেলিভারি চার্জ:</span>
+            <span className="font-bold text-[#016831]">
+              সাতক্ষীরা ৳{totals.insideCharge} • সারাদেশ ৳{totals.outsideCharge}
+            </span>
+          </div>
+        )}
 
         {/* Cart Item List */}
         <div className="flex-1 overflow-y-auto p-5 divide-y divide-[#E8E2D5]">

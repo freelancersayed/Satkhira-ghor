@@ -282,7 +282,9 @@ export async function POST(request) {
       cleanMsg.includes('খরচ')
     ) {
       reply =
-        `হালুম! খুব সোজা ও সাশ্রয়ী নিয়ম: সারাদেশে ক্যাশ অন ডেলিভারিতে পণ্য পৌঁছানো হয়! 🚚 সাতক্ষীরার ভেতরে ডেলিভারি চার্জ মাত্র ৳${liveDelivery.insideSatkhira}, সাতক্ষীরার বাইরে অন্যান্য জেলায় ৳${liveDelivery.outsideSatkhira}। আর মোট অর্ডার ৳${liveDelivery.freeDeliveryThreshold} বা তার বেশি হলে পুরো ডেলিভারি একদম ফ্রি!`;
+        liveDelivery.freeDeliveryEnabled !== false
+          ? `হালুম! খুব সোজা ও সাশ্রয়ী নিয়ম: সারাদেশে ক্যাশ অন ডেলিভারিতে পণ্য পৌঁছানো হয়! 🚚 সাতক্ষীরার ভেতরে ডেলিভারি চার্জ মাত্র ৳${liveDelivery.insideSatkhira}, সাতক্ষীরার বাইরে অন্যান্য জেলায় ৳${liveDelivery.outsideSatkhira}। আর মোট অর্ডার ৳${liveDelivery.freeDeliveryThreshold} বা তার বেশি হলে পুরো ডেলিভারি একদম ফ্রি!`
+          : `হালুম! খুব সোজা ও সাশ্রয়ী নিয়ম: সারাদেশে ক্যাশ অন ডেলিভারিতে পণ্য পৌঁছানো হয়! 🚚 সাতক্ষীরার ভেতরে ডেলিভারি চার্জ ৳${liveDelivery.insideSatkhira}, সাতক্ষীরার বাইরে অন্যান্য জেলায় ৳${liveDelivery.outsideSatkhira}।`;
       recommendedProducts = getCombosOrOffers(liveProducts, 2);
       quickReplies = ['স্পেশাল কম্বো দেখতে চাই', 'অর্ডার করতে চাই', 'হেল্পলাইন নম্বর দাও'];
       characterState = 'talking';
@@ -371,7 +373,11 @@ async function queryGeminiAgent(userPrompt, apiKey, liveProducts = [], liveStore
 You live and represent Satkhira & Sundarbans natural organic foods.
 Your tone is warm, polite, enthusiastic, and authentic in pure Bengali (বাংলা).
 Current Live Store Data:
-- ফ্রি ডেলিভারি ৳${d.freeDeliveryThreshold ?? 1499}+ অর্ডারে সারা দেশে।
+- ${
+    d.freeDeliveryEnabled !== false
+      ? `ফ্রি ডেলিভারি ৳${d.freeDeliveryThreshold ?? 1499}+ অর্ডারে সারা দেশে।`
+      : 'বর্তমানে ফ্রি ডেলিভারি অফার বন্ধ আছে।'
+  }
 - ডেলিভারি চার্জ: সাতক্ষীরার ভেতরে ৳${d.insideSatkhira ?? 70}, সাতক্ষীরার বাইরে ৳${d.outsideSatkhira ?? 120}।
 - হেল্পলাইন ও WhatsApp: ${d.supportPhone || '01320-761176'} (${d.storeAddress || 'শ্যামনগর রোড, সাতক্ষীরা সদর'})।
 - ক্যাশ অন ডেলিভারি, বিকাশ (${d.bkashNumber || '01320-761176'}) ও নগদ (${d.nagadNumber || '01320-761176'}) সুবিধা।

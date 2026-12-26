@@ -8,6 +8,8 @@ import { getCachedData, setCachedData, invalidateCache, sanitizeBase64 } from '@
 
 export const dynamic = 'force-dynamic';
 
+const PRIVATE_SITE_KEYS = new Set(['pushConfig', 'steadfastConfig']);
+
 // Default initial content fallback
 export const defaultSiteContent = {
   hero: {
@@ -123,6 +125,7 @@ export const defaultSiteContent = {
     supportTime: 'সকাল ৯:০০ - রাত ১০:০০',
 
     // Delivery & Free Shipping Offer
+    freeDeliveryEnabled: true,
     freeDeliveryThreshold: 1499,
     insideSatkhiraCharge: 70,
     outsideSatkhiraCharge: 120,
@@ -178,6 +181,9 @@ export async function GET(request) {
     await connectToDatabase();
 
     if (key) {
+      if (PRIVATE_SITE_KEYS.has(key)) {
+        return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
+      }
       const item = await SiteContent.findOne({ key }).lean();
       const payload = {
         data: item ? item.data : defaultSiteContent[key] || {},
@@ -195,6 +201,7 @@ export async function GET(request) {
     const result = { ...defaultSiteContent };
 
     allItems.forEach((doc) => {
+      if (PRIVATE_SITE_KEYS.has(doc.key)) return;
       if (Array.isArray(doc.data)) {
         result[doc.key] = doc.data;
       } else if (typeof doc.data === 'object' && doc.data !== null && !Array.isArray(result[doc.key])) {

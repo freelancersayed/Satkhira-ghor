@@ -124,7 +124,9 @@ export default function CustomerAIChatWindow({
         '🍯 সুন্দরবনের সেরা মধু কোনটা?',
         '🧈 গাওয়া ঘির দাম ও স্টক',
         '📦 অর্ডার ট্র্যাক করতে চাই',
-        '🚚 ফ্রি ডেলিভারি অফার',
+        content?.settings?.freeDeliveryEnabled !== false
+          ? '🚚 ফ্রি ডেলিভারি অফার'
+          : '🚚 ডেলিভারি চার্জ কত?',
       ],
       timestamp: new Date(),
     },

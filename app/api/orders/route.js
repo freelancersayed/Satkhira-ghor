@@ -216,6 +216,7 @@ export async function POST(request) {
     const subtotalAfterDiscount = Math.max(0, verifiedSubtotal - verifiedDiscount);
 
     // 6. Server-Side Authoritative Delivery Fee Engine (Dynamic Admin Settings Aware)
+    let freeDeliveryEnabled = deliveryConfig.freeDeliveryEnabled !== false;
     let dynamicThreshold = deliveryConfig.freeDeliveryThreshold;
     let dynamicInside = deliveryConfig.insideSatkhira || 70;
     let dynamicOutside = deliveryConfig.outsideSatkhira || 120;
@@ -223,6 +224,9 @@ export async function POST(request) {
     try {
       const settingsDoc = await SiteContent.findOne({ key: 'settings' }).lean();
       if (settingsDoc && settingsDoc.data) {
+        if (settingsDoc.data.freeDeliveryEnabled !== undefined) {
+          freeDeliveryEnabled = Boolean(settingsDoc.data.freeDeliveryEnabled);
+        }
         if (settingsDoc.data.freeDeliveryThreshold !== undefined && settingsDoc.data.freeDeliveryThreshold !== '') {
           const parsed = Number(settingsDoc.data.freeDeliveryThreshold);
           if (!isNaN(parsed)) dynamicThreshold = parsed;
@@ -240,7 +244,10 @@ export async function POST(request) {
       // fallback to deliveryConfig
     }
 
-    const isFreeDelivery = subtotalAfterDiscount >= dynamicThreshold && subtotalAfterDiscount > 0;
+    const isFreeDelivery =
+      freeDeliveryEnabled &&
+      subtotalAfterDiscount >= dynamicThreshold &&
+      subtotalAfterDiscount > 0;
     const customerCity = (customer.city || 'সাতক্ষীরা').trim();
     const customerDistrict = (customer.district || '').trim();
     const isInsideSatkhira =

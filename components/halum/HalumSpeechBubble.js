@@ -3,7 +3,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { X } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
-import { deliveryConfig } from '@/lib/deliveryConfig';
+import { useSiteContentStore } from '@/store/siteContentStore';
+import { deliveryConfig, getMergedDeliveryConfig } from '@/lib/deliveryConfig';
 
 export default function HalumSpeechBubble({
   onOpenChat,
@@ -22,15 +23,18 @@ export default function HalumSpeechBubble({
 
   const items = useCartStore((state) => state.items);
   const getTotalPrice = useCartStore((state) => state.getTotalPrice);
+  const { content } = useSiteContentStore();
+  const mergedCfg = getMergedDeliveryConfig(content?.settings);
 
   const subtotal = getTotalPrice();
   const hasCartItem = items && items.length > 0;
 
-  // Free delivery proximity
+  // Free delivery proximity (only active when freeDeliveryEnabled !== false)
   const isNearFreeDelivery =
+    mergedCfg.freeDeliveryEnabled !== false &&
     subtotal >= deliveryConfig.upsellNearThresholdMin &&
-    subtotal < deliveryConfig.freeDeliveryThreshold;
-  const remainingForFree = deliveryConfig.freeDeliveryThreshold - subtotal;
+    subtotal < mergedCfg.freeDeliveryThreshold;
+  const remainingForFree = Math.max(0, mergedCfg.freeDeliveryThreshold - subtotal);
 
   // Re-show bubble on route change, welcome step, or cart update
   useEffect(() => {

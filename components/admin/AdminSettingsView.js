@@ -23,6 +23,11 @@ import {
   Percent,
   Activity,
   Search,
+  KeyRound,
+  Eye,
+  EyeOff,
+  RefreshCw,
+  Wallet,
 } from 'lucide-react';
 import { useSiteContentStore } from '@/store/siteContentStore';
 import { deliveryConfig } from '@/lib/deliveryConfig';
@@ -42,6 +47,7 @@ export const DEFAULT_SETTINGS = {
   supportTime: 'সকাল ৯:০০ - রাত ১০:০০ (প্রতিদিন)',
 
   // Delivery & Free Shipping Thresholds
+  freeDeliveryEnabled: true,
   freeDeliveryThreshold: 1499,
   insideSatkhiraCharge: 70,
   outsideSatkhiraCharge: 120,
@@ -90,9 +96,120 @@ export default function AdminSettingsView({ showNotification }) {
   const [previewMethod, setPreviewMethod] = useState('bkash');
   const [simCartAmount, setSimCartAmount] = useState(1200);
 
+  // Steadfast Courier Live API Integration State
+  const [steadfast, setSteadfast] = useState({
+    apiKey: '',
+    secretKey: '',
+    apiKeyMasked: '',
+    secretKeyMasked: '',
+    enabled: true,
+    hasKeys: false,
+    balance: null,
+    balanceError: '',
+    source: 'none',
+  });
+  const [showSteadfastSecret, setShowSteadfastSecret] = useState(false);
+  const [steadfastLoading, setSteadfastLoading] = useState(false);
+  const [steadfastTesting, setSteadfastTesting] = useState(false);
+  const [steadfastSaving, setSteadfastSaving] = useState(false);
+
+  const loadSteadfastConfig = async (checkBalance = false) => {
+    try {
+      setSteadfastLoading(true);
+      const res = await fetch(`/api/admin/steadfast${checkBalance ? '?checkBalance=1' : ''}`, {
+        credentials: 'include',
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSteadfast((prev) => ({
+          ...prev,
+          apiKeyMasked: data.apiKeyMasked || '',
+          secretKeyMasked: data.secretKeyMasked || '',
+          enabled: data.rawEnabledFlag !== false,
+          hasKeys: Boolean(data.hasKeys),
+          balance: data.balance !== undefined && data.balance !== null ? data.balance : prev.balance,
+          balanceError: data.balanceError || '',
+          source: data.source || 'none',
+        }));
+      }
+    } catch (e) {
+      console.error('Steadfast settings fetch error:', e);
+    } finally {
+      setSteadfastLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchContent();
+    loadSteadfastConfig(true);
   }, [fetchContent]);
+
+  const handleTestSteadfast = async () => {
+    try {
+      setSteadfastTesting(true);
+      const res = await fetch('/api/admin/steadfast', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'test_balance',
+          apiKey: steadfast.apiKey || steadfast.apiKeyMasked,
+          secretKey: steadfast.secretKey || steadfast.secretKeyMasked,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSteadfast((prev) => ({ ...prev, balance: data.currentBalance, balanceError: '' }));
+        showNotification?.(data.message, 'success');
+      } else {
+        setSteadfast((prev) => ({ ...prev, balanceError: data.message || 'টেস্ট ব্যর্থ' }));
+        showNotification?.(data.message || 'Steadfast কানেকশন টেস্ট ব্যর্থ হয়েছে', 'error');
+      }
+    } catch (err) {
+      showNotification?.('টেস্ট করতে সমস্যা হয়েছে: ' + err.message, 'error');
+    } finally {
+      setSteadfastTesting(false);
+    }
+  };
+
+  const handleSaveSteadfast = async () => {
+    try {
+      setSteadfastSaving(true);
+      const res = await fetch('/api/admin/steadfast', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'save',
+          apiKey: steadfast.apiKey || steadfast.apiKeyMasked,
+          secretKey: steadfast.secretKey || steadfast.secretKeyMasked,
+          enabled: steadfast.enabled,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSteadfast((prev) => ({
+          ...prev,
+          apiKey: '',
+          secretKey: '',
+          apiKeyMasked: data.apiKeyMasked || prev.apiKeyMasked,
+          secretKeyMasked: data.secretKeyMasked || prev.secretKeyMasked,
+          hasKeys: true,
+          enabled: Boolean(data.enabled),
+          balance: data.currentBalance !== null ? data.currentBalance : prev.balance,
+          balanceError: data.verifyWarning || '',
+          source: 'database',
+        }));
+        showNotification?.(data.message, 'success');
+      } else {
+        showNotification?.(data.message || 'Steadfast কী সেভ করা যায়নি', 'error');
+      }
+    } catch (err) {
+      showNotification?.('সেভ করতে সমস্যা হয়েছে: ' + err.message, 'error');
+    } finally {
+      setSteadfastSaving(false);
+    }
+  };
 
   useEffect(() => {
     if (content?.settings) {
@@ -111,6 +228,14 @@ export default function AdminSettingsView({ showNotification }) {
         const formattedBn = toBanglaNum(Number(value).toLocaleString('en-US'));
         if (typeof prev.topNotice === 'string' && /[\d০-৯,]+\s*টাকার অর্ডারে/.test(prev.topNotice)) {
           next.topNotice = prev.topNotice.replace(/[\d০-৯,]+\s*টাকার অর্ডারে/, `${formattedBn} টাকার অর্ডারে`);
+        }
+      }
+      if (field === 'freeDeliveryEnabled') {
+        if (!value && typeof prev.topNotice === 'string' && prev.topNotice.includes('ফ্রি')) {
+          next.topNotice = 'সাতক্ষীরা ও সুন্দরবনের শতভাগ খাঁটি পণ্য — সারাদেশে দ্রুত ক্যাশ অন ডেলিভারি!';
+        } else if (value && typeof prev.topNotice === 'string' && !prev.topNotice.includes('ফ্রি')) {
+          const thr = toBanglaNum(Number(prev.freeDeliveryThreshold || 1499).toLocaleString('en-US'));
+          next.topNotice = `সুন্দরবনের খাঁটি মধু ও সাতক্ষীরার খাঁটি গাওয়া ঘিয়ে সারাদেশে ফ্রি ক্যাশ অন ডেলিভারি (${thr} টাকার অর্ডারে)`;
         }
       }
       return next;
@@ -161,8 +286,9 @@ export default function AdminSettingsView({ showNotification }) {
   };
 
   // Live simulation variables
+  const freeOfferEnabled = formState.freeDeliveryEnabled !== false;
   const thresholdNum = Number(formState.freeDeliveryThreshold) || 1499;
-  const isFreeSim = simCartAmount >= thresholdNum;
+  const isFreeSim = freeOfferEnabled && simCartAmount >= thresholdNum;
   const insideChargeNum = Number(formState.insideSatkhiraCharge) || 70;
   const outsideChargeNum = Number(formState.outsideSatkhiraCharge) || 120;
 
@@ -224,6 +350,7 @@ export default function AdminSettingsView({ showNotification }) {
           { id: 'payment', label: 'বিকাশ ও নগদ পেমেন্ট', icon: CreditCard },
           { id: 'support', label: 'হেল্পলাইন ও সাপোর্ট', icon: Phone },
           { id: 'delivery', label: 'ডেলিভারি চার্জ ও অফার', icon: Truck },
+          { id: 'courier', label: 'কুরিয়ার ও স্টিডফাস্ট', icon: KeyRound },
           { id: 'store', label: 'ঠিকানা ও সোশ্যাল লিংক', icon: Globe },
           { id: 'analytics', label: 'ট্র্যাকিং ও অ্যানালিটিক্স', icon: Activity },
           { id: 'chat', label: 'AI চ্যাট ও অ্যাসিস্ট্যান্ট', icon: MessageCircle },
@@ -482,33 +609,66 @@ export default function AdminSettingsView({ showNotification }) {
                 </span>
               </div>
 
-              {/* Free Delivery Offer Highlight Box */}
-              <div className="p-4 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 rounded-2xl border border-emerald-200 space-y-2">
-                <div className="flex items-center justify-between">
+              {/* Free Delivery Offer Highlight Box with ON/OFF Toggle */}
+              <div
+                className={`p-4 rounded-2xl border space-y-3 transition-all ${
+                  freeOfferEnabled
+                    ? 'bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border-emerald-200'
+                    : 'bg-stone-50 border-stone-200'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="text-xs sm:text-sm font-black text-[#016831] flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#FAB116]" />
-                    <span>ফ্রি-ডেলিভারি অফার অ্যামাউন্ট (টাকা)</span>
+                    <span>ফ্রি-ডেলিভারি অফার (On / Off)</span>
                   </label>
-                  <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-300">
-                    ৳{toBanglaNum(formState.freeDeliveryThreshold)} এর বেশি হলে ফ্রি
-                  </span>
+
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={freeOfferEnabled}
+                      onChange={(e) => handleChange('freeDeliveryEnabled', e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-stone-300 peer-checked:bg-[#016831] rounded-full relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5" />
+                    <span
+                      className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${
+                        freeOfferEnabled
+                          ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                          : 'bg-red-50 text-red-700 border-red-200'
+                      }`}
+                    >
+                      {freeOfferEnabled
+                        ? `সক্রিয় (৳${toBanglaNum(formState.freeDeliveryThreshold)}+ ফ্রি)`
+                        : 'বন্ধ আছে (OFF)'}
+                    </span>
+                  </label>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-black text-stone-600">৳</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="50"
-                    required
-                    value={formState.freeDeliveryThreshold}
-                    onChange={(e) => handleChange('freeDeliveryThreshold', e.target.value)}
-                    placeholder="1499"
-                    className="w-full px-3.5 py-2 rounded-xl bg-white border border-emerald-300 font-mono text-sm sm:text-base font-bold text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#016831]/20 focus:border-[#016831]"
-                  />
-                </div>
-                <p className="text-[11px] text-emerald-900 leading-relaxed">
-                  💡 গ্রাহকের কার্টের পণ্যের মোট মূল্য <strong>৳{toBanglaNum(formState.freeDeliveryThreshold)}</strong> বা তার বেশি হলে সিস্টেম স্বয়ংক্রিয়ভাবে ডেলিভারি চার্জ সম্পূর্ণ মাফ (ফ্রি) করে দেবে।
-                </p>
+
+                {freeOfferEnabled ? (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-black text-stone-600">৳</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="50"
+                        required
+                        value={formState.freeDeliveryThreshold}
+                        onChange={(e) => handleChange('freeDeliveryThreshold', e.target.value)}
+                        placeholder="1499"
+                        className="w-full px-3.5 py-2 rounded-xl bg-white border border-emerald-300 font-mono text-sm sm:text-base font-bold text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#016831]/20 focus:border-[#016831]"
+                      />
+                    </div>
+                    <p className="text-[11px] text-emerald-900 leading-relaxed">
+                      💡 গ্রাহকের কার্টের পণ্যের মোট মূল্য <strong>৳{toBanglaNum(formState.freeDeliveryThreshold)}</strong> বা তার বেশি হলে সিস্টেম স্বয়ংক্রিয়ভাবে ডেলিভারি চার্জ সম্পূর্ণ মাফ (ফ্রি) করে দেবে।
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-[11px] text-red-800 bg-red-50/70 border border-red-200 rounded-xl p-2.5 leading-relaxed font-semibold">
+                    ⏸️ ফ্রি ডেলিভারি অফার বর্তমানে বন্ধ আছে। যেকোনো মূল্যের অর্ডারেই নির্ধারিত ডেলিভারি চার্জ (৳{toBanglaNum(insideChargeNum)} / ৳{toBanglaNum(outsideChargeNum)}) প্রযোজ্য হবে এবং কার্ট/চ্যাটবট কোথাও ফ্রি ডেলিভারি দেখাবে না।
+                  </p>
+                )}
               </div>
 
               {/* 2-Tier Standard Delivery Rates */}
@@ -1009,6 +1169,160 @@ export default function AdminSettingsView({ showNotification }) {
               </div>
             </div>
           )}
+
+          {/* ── ৭. কুরিয়ার ও স্টিডফাস্ট লাইভ API সংযোগ (Steadfast Courier) ── */}
+          {(activeTab === 'all' || activeTab === 'courier') && (
+            <div className="bg-white rounded-2xl p-4 sm:p-6 border border-stone-200 shadow-xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-[#016831] flex items-center justify-center">
+                    <Truck className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-black text-stone-900">
+                      Steadfast Courier লাইভ API সেটিংস
+                    </h3>
+                    <p className="text-[11px] text-stone-500">
+                      অ্যাডমিন প্যানেল থেকে সরাসরি ১-ক্লিকে Steadfast-এ পার্সেল এন্ট্রি ও লাইভ ট্র্যাকিং ম্যানেজ করুন
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${
+                    steadfast.hasKeys && steadfast.enabled
+                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                  }`}
+                >
+                  {steadfast.hasKeys && steadfast.enabled
+                    ? '● লাইভ সংযুক্ত (Active)'
+                    : steadfast.hasKeys
+                      ? 'সংরক্ষিত (নিষ্ক্রিয়)'
+                      : 'কী সেট করা হয়নি'}
+                </span>
+              </div>
+
+              {/* Balance & Status Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Wallet className="w-4 h-4 text-[#016831]" />
+                    <span className="text-xs font-bold text-stone-700">Steadfast ব্যালেন্স:</span>
+                  </div>
+                  <span className="text-sm font-black font-mono text-[#016831]">
+                    {steadfastLoading
+                      ? 'লোড হচ্ছে...'
+                      : steadfast.balance !== null
+                        ? `৳${Number(steadfast.balance).toLocaleString('en-US')}`
+                        : 'যাচাই বাকি'}
+                  </span>
+                </div>
+
+                <label className="p-3 rounded-xl bg-stone-50 border border-stone-200 flex items-center justify-between cursor-pointer">
+                  <span className="text-xs font-bold text-stone-800">
+                    লাইভ Steadfast বুকিং চালু রাখুন
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(steadfast.enabled)}
+                    onChange={(e) =>
+                      setSteadfast((prev) => ({ ...prev, enabled: e.target.checked }))
+                    }
+                    className="w-4 h-4 accent-[#016831] cursor-pointer"
+                  />
+                </label>
+              </div>
+
+              {steadfast.balanceError && (
+                <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{steadfast.balanceError}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-stone-700 mb-1">
+                    Steadfast API Key
+                  </label>
+                  <input
+                    type="text"
+                    value={steadfast.apiKey}
+                    onChange={(e) =>
+                      setSteadfast((prev) => ({ ...prev, apiKey: e.target.value }))
+                    }
+                    placeholder={steadfast.apiKeyMasked || 'আপনার Steadfast Api-Key পেস্ট করুন'}
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white font-mono text-xs text-stone-900 focus:outline-none focus:border-[#016831]"
+                  />
+                  {steadfast.apiKeyMasked && !steadfast.apiKey && (
+                    <span className="text-[10px] text-emerald-700 font-mono mt-1 block">
+                      সেভ করা কী: {steadfast.apiKeyMasked}
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-stone-700 mb-1">
+                    Steadfast Secret Key
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showSteadfastSecret ? 'text' : 'password'}
+                      value={steadfast.secretKey}
+                      onChange={(e) =>
+                        setSteadfast((prev) => ({ ...prev, secretKey: e.target.value }))
+                      }
+                      placeholder={steadfast.secretKeyMasked || 'আপনার Steadfast Secret-Key পেস্ট করুন'}
+                      className="w-full pl-3 pr-9 py-2 rounded-xl border border-stone-200 bg-stone-50 focus:bg-white font-mono text-xs text-stone-900 focus:outline-none focus:border-[#016831]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSteadfastSecret((v) => !v)}
+                      className="absolute right-2.5 top-2 text-stone-400 hover:text-stone-700 cursor-pointer"
+                      aria-label="Toggle secret visibility"
+                    >
+                      {showSteadfastSecret ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                  {steadfast.secretKeyMasked && !steadfast.secretKey && (
+                    <span className="text-[10px] text-emerald-700 font-mono mt-1 block">
+                      সেভ করা সিক্রেট: {steadfast.secretKeyMasked}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100">
+                <span className="text-[11px] text-stone-500">
+                  নিরাপত্তার জন্য Secret Key কখনো ওয়েবসাইটের পাবলিক সাইডে প্রকাশ হয় না।
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleTestSteadfast}
+                    disabled={steadfastTesting}
+                    className="px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-[#016831] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${steadfastTesting ? 'animate-spin' : ''}`} />
+                    <span>{steadfastTesting ? 'যাচাই হচ্ছে...' : 'কানেকশন ও ব্যালেন্স টেস্ট'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveSteadfast}
+                    disabled={steadfastSaving}
+                    className="px-4 py-2 rounded-xl bg-[#016831] hover:bg-[#014D24] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="w-3.5 h-3.5 text-[#FAB116]" />
+                    <span>{steadfastSaving ? 'সেভ হচ্ছে...' : 'Steadfast কী সেভ করুন'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* ═════════════════════════════════════════════════════════════════
@@ -1160,14 +1474,26 @@ export default function AdminSettingsView({ showNotification }) {
                 <span>ডেলিভারি স্ট্যাটাস:</span>
                 <span
                   className={`px-2 py-0.5 rounded-md font-black ${
-                    isFreeSim ? 'bg-emerald-600 text-white' : 'bg-stone-200 text-stone-700'
+                    !freeOfferEnabled
+                      ? 'bg-red-100 text-red-800'
+                      : isFreeSim
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-stone-200 text-stone-700'
                   }`}
                 >
-                  {isFreeSim ? '🎉 সম্পূর্ণ ফ্রি ডেলিভারি!' : 'চার্জ প্রযোজ্য'}
+                  {!freeOfferEnabled
+                    ? '⏸️ ফ্রি অফার বন্ধ আছে'
+                    : isFreeSim
+                      ? '🎉 সম্পূর্ণ ফ্রি ডেলিভারি!'
+                      : 'চার্জ প্রযোজ্য'}
                 </span>
               </div>
 
-              {!isFreeSim ? (
+              {!freeOfferEnabled ? (
+                <p className="text-[11px] text-stone-600 pt-1">
+                  অফার বন্ধ থাকায় সব অর্ডারে স্বাভাবিক ডেলিভারি চার্জ প্রযোজ্য হবে।
+                </p>
+              ) : !isFreeSim ? (
                 <p className="text-[11px] text-stone-600 pt-1">
                   আরও <strong>৳{toBanglaNum(thresholdNum - simCartAmount)}</strong> টাকার পণ্য কিনলে ডেলিভারি ফ্রি হবে।
                 </p>

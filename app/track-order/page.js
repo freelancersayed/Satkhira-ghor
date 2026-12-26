@@ -224,6 +224,34 @@ function TrackOrderContent() {
                     </div>
                   )}
 
+                  {/* Live Courier Tracking Details (Steadfast) */}
+                  {order.courierBooking?.isBooked && order.courierBooking?.trackingCode && (
+                    <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="space-y-0.5">
+                        <div className="font-bold text-[#016831] flex items-center gap-1.5">
+                          <Truck className="w-4 h-4 text-amber-600" />
+                          <span>কুরিয়ার পার্টনার: {order.courierBooking.courierName || 'Steadfast Courier'}</span>
+                        </div>
+                        <div className="text-slate-700 font-mono">
+                          ট্র্যাকিং কোড: <strong className="text-slate-950">{order.courierBooking.trackingCode}</strong>
+                          {order.courierBooking.status && (
+                            <span className="ml-2 px-2 py-0.5 rounded bg-white border border-emerald-200 text-emerald-800 font-sans text-[10px] font-bold uppercase">
+                              {order.courierBooking.status}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <a
+                        href={`https://steadfast.com.bd/t/${order.courierBooking.trackingCode}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 rounded-xl bg-[#016831] hover:bg-[#014D24] text-white font-bold text-xs transition-colors"
+                      >
+                        Steadfast-এ লাইভ ট্র্যাক করুন →
+                      </a>
+                    </div>
+                  )}
+
                   {/* Items Ordered */}
                   <div className="bg-[#FDFBF7] rounded-2xl p-4 border border-[#E8E2D5] space-y-3">
                     <h4 className="text-xs font-bold text-[#016831]">

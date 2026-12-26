@@ -63,6 +63,7 @@ export default function CustomerAIAssistantWidget() {
 
     let bubbleTimer;
 
+    const isFreeOn = content?.settings?.freeDeliveryEnabled !== false;
     if (isFirstTime) {
       // ── FIRST-TIME PROACTIVE WELCOME GREETING ──
       setSpeechBubbleTitle('সালামু আলাইকুম! স্বাগতম 🌿');
@@ -71,7 +72,7 @@ export default function CustomerAIAssistantWidget() {
       );
       setBubbleQuickChips([
         '🍯 সেরা মধু কোনটি?',
-        '🚚 ফ্রি ডেলিভারি তথ্য',
+        isFreeOn ? '🚚 ফ্রি ডেলিভারি তথ্য' : '🚚 ডেলিভারি চার্জ ও সময়',
       ]);
       setBubbleChipQuery('সুন্দরবনের খাঁটি খাবার সম্পর্কে জানতে চাই');
 
@@ -93,9 +94,20 @@ export default function CustomerAIAssistantWidget() {
         setBubbleQuickChips(['উপকারিতা জানুন', 'স্টকে কয়টি আছে?']);
       } else if (pathname === '/cart') {
         setSpeechBubbleTitle('অর্ডার অ্যাসিস্ট্যান্ট 🚚');
-        setSpeechBubbleText('ফ্রি ডেলিভারি পেতে কত টাকার পণ্য লাগবে বা অর্ডারে সাহায্য লাগবে?');
-        setBubbleChipQuery('ফ্রি ডেলিভারি পেতে কত টাকার পণ্য লাগবে?');
-        setBubbleQuickChips(['ফ্রি ডেলিভারি তথ্য', 'বিকাশ পেমেন্ট নিয়ম']);
+        setSpeechBubbleText(
+          isFreeOn
+            ? 'ফ্রি ডেলিভারি পেতে কত টাকার পণ্য লাগবে বা অর্ডারে সাহায্য লাগবে?'
+            : 'অর্ডার বা ডেলিভারি চার্জ সম্পর্কে জানতে আমাকে প্রশ্ন করতে পারেন!'
+        );
+        setBubbleChipQuery(
+          isFreeOn
+            ? 'ফ্রি ডেলিভারি পেতে কত টাকার পণ্য লাগবে?'
+            : 'ডেলিভারি চার্জ ও পেমেন্ট নিয়ম কী?'
+        );
+        setBubbleQuickChips([
+          isFreeOn ? 'ফ্রি ডেলিভারি তথ্য' : 'ডেলিভারি চার্জ',
+          'বিকাশ পেমেন্ট নিয়ম',
+        ]);
       } else {
         setSpeechBubbleTitle('এআই শপিং সহকারী 🌿');
         setSpeechBubbleText('খাঁটি মধু বা যেকোন পন্য নির্বাচনে এআই পরামর্শ প্রয়োজন? যেকোনো প্রশ্ন করুন!');

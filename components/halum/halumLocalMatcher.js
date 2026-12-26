@@ -851,9 +851,16 @@ export function matchLocalHalumIntent(message = '', context = {}, dynamicCatalog
     ])
   ) {
     return {
-      reply: `সাতক্ষীরার ভেতরে মাত্র ৳${cfg.insideSatkhira} এবং সাতক্ষীরার বাইরে সারাদেশে ৳${cfg.outsideSatkhira} চার্জে ক্যাশ অন ডেলিভারি পাবেন! আর মাত্র ৳${cfg.freeDeliveryThreshold} টাকার পণ্য নিলেই ডেলিভারি চার্জ একদম ফ্রি! 🚚💨`,
+      reply:
+        cfg.freeDeliveryEnabled !== false
+          ? `সাতক্ষীরার ভেতরে মাত্র ৳${cfg.insideSatkhira} এবং সাতক্ষীরার বাইরে সারাদেশে ৳${cfg.outsideSatkhira} চার্জে ক্যাশ অন ডেলিভারি পাবেন! আর মাত্র ৳${cfg.freeDeliveryThreshold} টাকার পণ্য নিলেই ডেলিভারি চার্জ একদম ফ্রি! 🚚💨`
+          : `সাতক্ষীরার ভেতরে ৳${cfg.insideSatkhira} এবং সাতক্ষীরার বাইরে সারাদেশে ৳${cfg.outsideSatkhira} চার্জে ক্যাশ অন ডেলিভারি পাবেন! 🚚💨`,
       characterState: 'happy',
-      quickReplies: ['🎁 মেগা কম্বো নিলে ফ্রি', '🛒 আমার কার্ট দেখাও', '🍯 মধু দেখতে চাই'],
+      quickReplies: [
+        cfg.freeDeliveryEnabled !== false ? '🎁 মেগা কম্বো নিলে ফ্রি' : '🎁 মেগা কম্বো দেখব',
+        '🛒 আমার কার্ট দেখাও',
+        '🍯 মধু দেখতে চাই',
+      ],
     };
   }
 

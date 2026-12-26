@@ -88,6 +88,7 @@ import AdminSettingsView from '@/components/admin/AdminSettingsView';
 import IncompleteOrdersView from '@/components/admin/IncompleteOrdersView';
 import AdminAICopilotModal from '@/components/admin/AdminAICopilotModal';
 import AdminPushAlertControls from '@/components/admin/AdminPushAlertControls';
+import AdminSteadfastDashboardView from '@/components/admin/AdminSteadfastDashboardView';
 import {
   initAudioOnUserGesture,
   playCashRegisterSound,
@@ -215,6 +216,7 @@ export default function AdminDashboardPage() {
   const [deletingOrder, setDeletingOrder] = useState(false);
   const [printingOrder, setPrintingOrder] = useState(null);
   const [bookingCourierLoading, setBookingCourierLoading] = useState(false);
+  const [syncingCourier, setSyncingCourier] = useState(false);
   const [copiedTrx, setCopiedTrx] = useState(false);
 
   // Reviews state
@@ -505,6 +507,43 @@ export default function AdminDashboardPage() {
       showNotification('কুরিয়ার বুকিং এরর: ' + err.message, 'error');
     } finally {
       setBookingCourierLoading(false);
+    }
+  };
+
+  // Live Steadfast Courier Status Sync (single order or all active parcels)
+  const handleSyncSteadfastStatus = async (singleOrderId = null) => {
+    try {
+      setSyncingCourier(true);
+      const res = singleOrderId
+        ? await fetch(`/api/orders/${singleOrderId}/book-courier`, { credentials: 'include' })
+        : await fetch('/api/admin/steadfast', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({}),
+          });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (singleOrderId && data.order) {
+          if (selectedOrderDetails && selectedOrderDetails._id === singleOrderId) {
+            setSelectedOrderDetails(data.order);
+          }
+          showNotification(
+            `লাইভ Steadfast স্ট্যাটাস: ${data.deliveryStatusLabel || data.deliveryStatus}`,
+            'success'
+          );
+        } else {
+          showNotification(data.message, 'success');
+        }
+        fetchOrders();
+        fetchStats();
+      } else {
+        showNotification(data.message || 'লাইভ স্ট্যাটাস সিঙ্ক ব্যর্থ হয়েছে', 'error');
+      }
+    } catch (err) {
+      showNotification('স্ট্যাটাস সিঙ্ক এরর: ' + err.message, 'error');
+    } finally {
+      setSyncingCourier(false);
     }
   };
 
@@ -1302,6 +1341,17 @@ export default function AdminDashboardPage() {
             </button>
 
             <button
+              onClick={() => setActiveTab('courier')}
+              className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'courier'
+                  ? 'bg-[#016831] text-white shadow-sm'
+                  : 'text-slate-600 hover:text-[#016831] hover:bg-emerald-50/50'
+                }`}
+            >
+              <Truck className="w-4 h-4 text-emerald-500" />
+              <span>Steadfast কুরিয়ার</span>
+            </button>
+
+            <button
               onClick={() => setActiveTab('incomplete-orders')}
               className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${activeTab === 'incomplete-orders'
                   ? 'bg-[#016831] text-white shadow-sm'
@@ -1763,22 +1813,46 @@ export default function AdminDashboardPage() {
         {activeTab === 'orders' && (
           <div className="space-y-4">
             {/* Orders Sub-navigation Switcher */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab('orders')}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#016831] text-white shadow-xs cursor-pointer"
-              >
-                সক্রিয় অর্ডার সমূহ ({orders.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('incomplete-orders')}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors flex items-center gap-1.5 cursor-pointer"
-              >
-                <ShoppingCart className="w-3.5 h-3.5 text-amber-600" />
-                <span>অসম্পূর্ণ / ড্রপ-অফ অর্ডার ম্যানেজমেন্ট</span>
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('orders')}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#016831] text-white shadow-xs cursor-pointer"
+                >
+                  সক্রিয় অর্ডার সমূহ ({orders.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('incomplete-orders')}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ShoppingCart className="w-3.5 h-3.5 text-amber-600" />
+                  <span>অসম্পূর্ণ / ড্রপ-অফ অর্ডার ম্যানেজমেন্ট</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSyncSteadfastStatus(null)}
+                  disabled={syncingCourier}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  title="Steadfast থেকে সব শিপড পার্সেলের লাইভ স্ট্যাটাস আনুন"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-[#016831] ${syncingCourier ? 'animate-spin' : ''}`} />
+                  <span>{syncingCourier ? 'সিঙ্ক হচ্ছে...' : 'লাইভ কুরিয়ার স্ট্যাটাস সিঙ্ক'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('settings')}
+                  className="px-3 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 border border-[#E8E2D5] transition-colors flex items-center gap-1.5 cursor-pointer"
+                  title="Steadfast API ও Secret Key সেট করুন"
+                >
+                  <KeyRound className="w-3.5 h-3.5 text-amber-600" />
+                  <span>API সেটিংস</span>
+                </button>
+              </div>
             </div>
             {/* Filter and Search Bar */}
             <div className="bg-white p-4 rounded-2xl border border-[#E8E2D5] shadow-sm flex flex-col gap-3">
@@ -1907,11 +1981,31 @@ export default function AdminDashboardPage() {
                                 #{order.orderNumber}
                               </div>
                               {order.courierBooking?.isBooked ? (
-                                <div className="mt-1 flex items-center gap-1">
-                                  <span className="inline-flex items-center gap-1 font-mono text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold border border-emerald-200">
+                                <div className="mt-1 flex flex-wrap items-center gap-1">
+                                  <a
+                                    href={`https://steadfast.com.bd/t/${order.courierBooking.trackingCode}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 font-mono text-[10px] bg-emerald-100 hover:bg-emerald-200 text-emerald-800 px-1.5 py-0.5 rounded font-bold border border-emerald-200"
+                                    title="Steadfast ট্র্যাকিং পেজে দেখুন"
+                                  >
                                     <Truck className="w-3 h-3 text-emerald-600" />
                                     <span>{order.courierBooking.trackingCode}</span>
-                                  </span>
+                                  </a>
+                                  {order.courierBooking.status && (
+                                    <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                      {order.courierBooking.status}
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSyncSteadfastStatus(order._id)}
+                                    disabled={syncingCourier}
+                                    className="p-0.5 text-emerald-700 hover:bg-emerald-100 rounded cursor-pointer"
+                                    title="এই পার্সেলের লাইভ Steadfast স্ট্যাটাস আপডেট করুন"
+                                  >
+                                    <RefreshCw className={`w-3 h-3 ${syncingCourier ? 'animate-spin' : ''}`} />
+                                  </button>
                                 </div>
                               ) : (
                                 <div className="text-[10px] text-slate-400 mt-0.5">
@@ -2970,6 +3064,26 @@ export default function AdminDashboardPage() {
         {/* ===================== TAB 11: WEBSITE & STORE SETTINGS ===================== */}
         {activeTab === 'settings' && isManagerOrAdmin && (
           <AdminSettingsView showNotification={showNotification} />
+        )}
+
+        {/* ===================== TAB 11B: STEADFAST COURIER DASHBOARD ===================== */}
+        {activeTab === 'courier' && isPrivileged && (
+          <AdminSteadfastDashboardView
+            orders={orders}
+            onBookSingle={handleBookCourier}
+            onSyncSingle={(orderId) => handleSyncSteadfastStatus(orderId)}
+            onSyncAll={() => handleSyncSteadfastStatus(null)}
+            onPrintOrder={(order) => setPrintingOrder(order)}
+            onViewOrder={(order) => setSelectedOrderDetails(order)}
+            onOpenSettings={() => setActiveTab('settings')}
+            onRefreshOrders={() => {
+              fetchOrders();
+              fetchStats();
+            }}
+            showNotification={showNotification}
+            syncing={syncingCourier}
+            bookingLoading={bookingCourierLoading}
+          />
         )}
 
         {/* ===================== TAB 12: BANNERS & HOMEPAGE ===================== */}
@@ -4141,10 +4255,35 @@ export default function AdminDashboardPage() {
                       </div>
 
                       {selectedOrderDetails.courierBooking?.isBooked ? (
-                        <div className="font-mono text-[11px] bg-white p-3 rounded-xl border border-[#E8E2D5] space-y-1.5">
-                          <div>কুরিয়ার: <strong>{selectedOrderDetails.courierBooking.courierName}</strong></div>
+                        <div className="font-mono text-[11px] bg-white p-3 rounded-xl border border-[#E8E2D5] space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>কুরিয়ার: <strong>{selectedOrderDetails.courierBooking.courierName}</strong></div>
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px] uppercase">
+                              {selectedOrderDetails.courierBooking.status || 'in_review'}
+                            </span>
+                          </div>
                           <div>ট্র্যাকিং কোড: <strong className="text-amber-700 font-black">{selectedOrderDetails.courierBooking.trackingCode}</strong></div>
                           <div>কনসাইনমেন্ট নং: <strong>{selectedOrderDetails.courierBooking.consignmentId}</strong></div>
+                          <div className="pt-1 flex flex-wrap items-center gap-2 font-sans">
+                            <button
+                              type="button"
+                              onClick={() => handleSyncSteadfastStatus(selectedOrderDetails._id)}
+                              disabled={syncingCourier}
+                              className="px-3 py-1.5 rounded-lg bg-[#016831] hover:bg-[#014D24] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            >
+                              <RefreshCw className={`w-3 h-3 ${syncingCourier ? 'animate-spin' : ''}`} />
+                              <span>লাইভ স্ট্যাটাস রিফ্রেশ</span>
+                            </button>
+                            <a
+                              href={`https://steadfast.com.bd/t/${selectedOrderDetails.courierBooking.trackingCode}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-[11px] font-bold flex items-center gap-1"
+                            >
+                              <span>Steadfast ট্র্যাকিং লিংক</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </div>
                         </div>
                       ) : (
                         <button
